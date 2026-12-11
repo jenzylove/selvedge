@@ -71,11 +71,12 @@ export interface Mods {
   incomeBonus: number;
   guards: number;
   goldDiscount: number;
+  doubleKnot: boolean; // knots hold even against gold
 }
 
 export const defaultMods = (): Mods => ({
   cutSpeed: 1, capBonus: 0, indigo: false, knotCost: KNOT_COST, speedMul: 1, woolBonus: 0, incomeBonus: 0,
-  guards: GUARDS_PER_SPOOL, goldDiscount: 0,
+  guards: GUARDS_PER_SPOOL, goldDiscount: 0, doubleKnot: false,
 });
 
 export interface SideState {
@@ -457,7 +458,7 @@ export class World {
     const len = this.lineLen(line);
     const c = Math.max(0, Math.min(len, Math.round(sAt)));
     const enemy = cause.kind === 'enemy';
-    const ignoresKnots = enemy && cause.cutter === 'gold';
+    const ignoresKnots = enemy && cause.cutter === 'gold' && !this.mods[line.side].doubleKnot;
     const knot = !enemy || ignoresKnots ? undefined : line.knots.find((k) => k > c);
     const end = knot ?? len;
     const per = kindCost(line.kind, this.mods[line.side]);

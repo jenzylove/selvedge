@@ -178,7 +178,13 @@ export class General {
     const w = this.world;
     const me = this.side;
     const foe = this.enemy();
-    const P = this.persona;
+    let P = this.persona;
+    if (this.id === 'tailor') {
+      // the Tailor cuts from your pattern: it prefers whichever thread you have spent the most on
+      const used = w.sides[foe].kindsUsed;
+      const order = (['wool', 'silk', 'gold'] as Kind[]).sort((a, b) => used[b] - used[a]);
+      if (used[order[0]] > 0) P = { ...P, kinds: [order[0], order[1], order[0]], silkSnip: order[0] === 'silk' || P.silkSnip };
+    }
     const thread = w.sides[me].thread;
     const acts: Action[] = [];
     const noise = () => (this.rng.next() - 0.5) * [3, 1.6, 0.6][this.level];
@@ -186,6 +192,8 @@ export class General {
     // --- danger: an enemy column is heading for one of our threads; cut its line first, or knot ours
     for (const l of w.lines.values()) {
       if (!l.alive || l.side !== foe || !l.target) continue;
+      // a column marching through dense weave can't be seen coming
+      if (w.nodeHidden(l, Math.max(0, l.laid))) continue;
       const mine = w.lines.get(l.target.lineId);
       if (!mine) continue;
       const nearRoot = mine.rootSpool && l.target.s <= ROOT_CUT_RANGE + 0.5;
@@ -240,6 +248,7 @@ export class General {
       for (const cand of this.snipPoints(l)) {
         const pt = cand.pt;
         const root = cand.root;
+        if (w.nodeHidden(l, cand.s)) continue; // can't cut what it can't see
         if (root && (this.since('root') < 14 || w.time < [150, 100, 60][this.level])) continue;
         const downstream = root ? carried : w.soldiersOf(l.id).filter((q) => q.s > cand.s).length;
         if (!root && downstream === 0) continue;

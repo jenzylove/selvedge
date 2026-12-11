@@ -9,6 +9,9 @@ import { Stage, type Quality } from './render/stage';
 import { CAMPAIGN, GENERAL_NAMES, type PanelDef } from './sim/panels';
 import { Hud } from './ui/hud';
 import { Menu, stitchedTitle } from './ui/menus';
+import { modsFrom, offer, rivalMods, upgradeById, type Upgrade } from './game/upgrades';
+import { defaultMods } from './sim/world';
+import { Rng } from './sim/rng';
 
 const app = document.getElementById('app')!;
 const stage = new Stage(app);
@@ -41,7 +44,14 @@ const store = {
 let quality: Quality = store.get('quality', 'high');
 stage.setQuality(quality);
 let level: 0 | 1 | 2 = store.get('level', 1);
-let campaign = store.get('campaign', { index: 0 });
+interface CampaignState {
+  index: number;
+  upgrades: string[];
+  /** how each panel was won, for the tapestry */
+  won: { time: number; reason: string }[];
+}
+const freshCampaign = (): CampaignState => ({ index: 0, upgrades: [], won: [] });
+let campaign: CampaignState = { ...freshCampaign(), ...store.get<Partial<CampaignState>>('campaign', {}) };
 
 let battle: Battle | null = null;
 let demoCount = 0;
@@ -76,7 +86,7 @@ function title() {
     html: `${stitchedTitle('Selvedge')}<p class="tagline">A war fought with embroidered armies, tied to your spool by thread.</p>`,
     buttons: [
       { label: hasRun ? `Continue the campaign (${campaign.index + 1} of 8)` : 'Begin the campaign', onClick: () => startCampaign() },
-      ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = { index: 0 }), store.set('campaign', campaign), startCampaign()) }] : []),
+      ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = freshCampaign()), store.set('campaign', campaign), startCampaign()) }] : []),
       { label: 'Skirmish', onClick: () => skirmishMenu() },
       { label: 'Settings', onClick: () => settings() },
     ],
@@ -139,7 +149,10 @@ function startBattle(panel: PanelDef, inCampaign: boolean) {
     stage.intro = 1;
     stage.resetView();
     const lesson = inCampaign && !!panel.tutorial;
-    battle = new Battle(stage, hud, { panel, level, lesson, onEnd: (r) => result(r, panel, inCampaign) });
+    const mods: [ReturnType<typeof defaultMods>, ReturnType<typeof defaultMods>] = inCampaign
+      ? [modsFrom(campaign.upgrades), rivalMods(panel.general, panel.index, campaign.upgrades)]
+      : [defaultMods(), rivalMods(panel.general, panel.index, [])];
+    battle = new Battle(stage, hud, { panel, level, lesson, mods, onEnd: (r) => result(r, panel, inCampaign) });
     if (!lesson) {
       hud.banner(`${panel.name}`, `Panel ${panel.index + 1} of 8 &middot; against ${GENERAL_NAMES[panel.general]}`);
       setTimeout(() => hud.banner(null), 2600);
@@ -163,7 +176,8 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean) {
     <span class="h">Soldiers lost</span><span>${st[0].stats.soldiersLost}</span><span>${st[1].stats.soldiersLost}</span>
     <span class="h">Thread spent</span><span>${Math.round(st[0].stats.threadSpent)}</span><span>${Math.round(st[1].stats.threadSpent)}</span>
   </div>`;
-  if (inCampaign && r.won) {
+  if (inCampaign && r.won && campaign.index === panel.index) {
+    campaign.won[panel.index] = { time: r.time, reason: r.reason };
     campaign.index = Math.min(CAMPAIGN.length, campaign.index + 1);
     store.set('campaign', campaign);
   }
@@ -174,11 +188,34 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean) {
     text: `${panel.name}, ${mins}:${secs}. ${r.won ? (r.reason === 'root' ? 'You cut their root thread.' : 'You held all three holdings.') : r.reason === 'root' ? 'They cut your root thread.' : 'They held all three holdings.'}`,
     html: stats,
     buttons: [
-      ...(inCampaign && r.won && !last ? [{ label: `On to ${CAMPAIGN[campaign.index].name}`, onClick: () => startCampaign() }] : []),
+      ...(inCampaign && r.won && !last ? [{ label: 'Choose a gift for the next panel', onClick: () => giftMenu() }] : []),
       ...(!r.won ? [{ label: 'Fight it again', onClick: () => startBattle(panel, inCampaign) }] : []),
       { label: 'Back to the title', onClick: () => title() },
     ],
   });
+}
+
+/** After a won panel: pick one of three upgrades, then march on. */
+function giftMenu() {
+  const rng = new Rng(campaign.index * 7919 + campaign.upgrades.length * 31 + 5);
+  const gifts: Upgrade[] = offer(campaign.upgrades, rng);
+  const next = CAMPAIGN[campaign.index];
+  const cards = gifts
+    .map((g, i) => `<button class="gift" data-i="${i}"><b>${g.name}</b><span>${g.text}</span></button>`)
+    .join('');
+  const kept = campaign.upgrades.map((id) => upgradeById(id)?.name).filter(Boolean);
+  menu.show({
+    heading: 'A gift for the war',
+    text: `Next: ${next.name}, against ${GENERAL_NAMES[next.general]}.${next.general === 'tailor' ? ' The Tailor will cut from your pattern, gifts and all.' : ''}`,
+    html: `<div class="gifts">${cards}</div>${kept.length ? `<p class="kept">Already yours: ${kept.join(', ')}.</p>` : ''}`,
+  });
+  menu.root.querySelectorAll<HTMLButtonElement>('.gift').forEach((b) =>
+    b.addEventListener('click', () => {
+      campaign.upgrades.push(gifts[Number(b.dataset.i)].id);
+      store.set('campaign', campaign);
+      startCampaign();
+    }),
+  );
 }
 
 function pauseMenu() {

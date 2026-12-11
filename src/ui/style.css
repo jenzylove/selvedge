@@ -115,3 +115,14 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .result-stats .h { font-family: var(--fell); opacity: 0.7; }
 .result-stats .c0 { color: var(--woad-hi); }
 .result-stats .c1 { color: var(--madder-hi); }
+
+/* gifts between panels */
+.gifts { display: flex; gap: 18px; justify-content: center; margin: 22px 0 6px; }
+.gift { width: 220px; min-height: 150px; padding: 18px 16px; text-align: left; cursor: pointer; color: var(--vellum);
+  background: linear-gradient(180deg, rgba(60,40,24,0.92), rgba(34,22,14,0.95)); border: 1px solid rgba(224,180,83,0.45);
+  border-radius: 6px; box-shadow: inset 0 0 0 4px rgba(0,0,0,0.25), inset 0 0 0 5px rgba(224,180,83,0.18), 0 10px 30px rgba(0,0,0,0.5);
+  transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s; font-family: var(--body); }
+.gift b { display: block; font-family: var(--fell); font-weight: 400; font-size: 23px; color: #f2cd78; margin-bottom: 10px; }
+.gift span { font-size: 17px; line-height: 1.35; opacity: 0.9; }
+.gift:hover { transform: translateY(-4px); border-color: rgba(242,205,120,0.95); box-shadow: inset 0 0 0 4px rgba(0,0,0,0.25), inset 0 0 0 5px rgba(242,205,120,0.4), 0 16px 40px rgba(0,0,0,0.6); }
+.kept { font-style: italic; opacity: 0.7; font-size: 16px; }
