@@ -202,17 +202,56 @@ export const GENERAL_NAMES: Record<GeneralId, string> = {
 /** A fixed daily layout, the same for everyone on a given date. */
 export function dailyPanel(seed: number): PanelDef {
   const rng = new Rng(seed);
+  // draw layouts until one lets both spools reach all three holdings
+  for (let tries = 0; tries < 40; tries++) {
+    const p = drawDaily(rng);
+    if (connected(p)) return p;
+  }
+  return { ...CAMPAIGN[1], id: 'daily', index: -1, name: 'The Daily Panel' };
+}
+
+/** Can every spool walk to every holding (4-way steps over cells that aren't blocked)? */
+function connected(panel: PanelDef): boolean {
+  // no woods or stone within three spans of a spool or a holding
+  for (const c of [...panel.spools, ...panel.holdings])
+    for (const sh of panel.shapes)
+      if (sh.terrain === T_BLOCK)
+        for (let dy = -3; dy <= 3; dy += 1.5) for (let dx = -3; dx <= 3; dx += 1.5) if (inShape({ x: c.x + dx, y: c.y + dy }, sh)) return false;
+  const t = buildTerrain(panel);
+  const cell = (p: Vec2) => Math.min(t.h - 1, Math.max(0, Math.floor(p.y))) * t.w + Math.min(t.w - 1, Math.max(0, Math.floor(p.x)));
+  const seen = new Uint8Array(t.w * t.h);
+  const start = cell(panel.spools[0]);
+  const q = [start];
+  seen[start] = 1;
+  while (q.length) {
+    const c = q.pop() as number;
+    const x = c % t.w;
+    const y = (c - x) / t.w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= t.w || ny >= t.h) continue;
+      const n = ny * t.w + nx;
+      if (seen[n] || t.cells[n] === T_BLOCK) continue;
+      seen[n] = 1;
+      q.push(n);
+    }
+  }
+  return [panel.spools[1], ...panel.holdings].every((p) => seen[cell(p)] === 1);
+}
+
+function drawDaily(rng: Rng): PanelDef {
   const generals: GeneralId[] = ['weaver', 'cutter', 'queen', 'tailor'];
   const shapes: Shape[] = [];
   const nShapes = rng.int(3, 5);
   for (let i = 0; i < nShapes; i++) {
     const terrain = rng.pick([T_LOOSE, T_LOOSE, T_DENSE, T_BLOCK]);
-    if (rng.next() < 0.4) {
+    if (terrain !== T_BLOCK && rng.next() < 0.4) {
       const x0 = rng.range(10, 54);
       shapes.push({
         type: 'river',
         pts: [P(x0, -2), P(x0 + rng.range(-6, 6), 12), P(x0 + rng.range(-6, 6), 24), P(x0 + rng.range(-6, 6), 38)],
-        width: terrain === T_BLOCK ? 1.6 : rng.range(2.4, 4),
+        width: rng.range(2.4, 4),
         terrain,
       });
     } else {

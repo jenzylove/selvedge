@@ -6,7 +6,7 @@ import '@fontsource/cormorant-garamond/latin-600.css';
 import './ui/style.css';
 import { Battle, type BattleResult } from './game/battle';
 import { Stage, type Quality } from './render/stage';
-import { CAMPAIGN, GENERAL_NAMES, type PanelDef } from './sim/panels';
+import { CAMPAIGN, GENERAL_NAMES, dailyPanel, type PanelDef } from './sim/panels';
 import { Hud } from './ui/hud';
 import { Menu, stitchedTitle } from './ui/menus';
 import { modsFrom, offer, rivalMods, upgradeById, type Upgrade } from './game/upgrades';
@@ -88,6 +88,7 @@ function title() {
       { label: hasRun ? `Continue the campaign (${campaign.index + 1} of 8)` : 'Begin the campaign', onClick: () => startCampaign() },
       ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = freshCampaign()), store.set('campaign', campaign), startCampaign()) }] : []),
       { label: 'Skirmish', onClick: () => skirmishMenu() },
+      { label: 'The daily panel', onClick: () => startDaily() },
       { label: 'Settings', onClick: () => settings() },
     ],
   });
@@ -139,11 +140,22 @@ function skirmishMenu() {
   );
 }
 
+const today = () => {
+  const d = new Date();
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+};
+
+/** The same cloth for everyone today. Your best win time is kept. */
+function startDaily() {
+  const day = today();
+  startBattle({ ...dailyPanel(day), name: `The Daily Panel, ${String(day).slice(6)}.${String(day).slice(4, 6)}` }, false, day);
+}
+
 function startCampaign() {
   startBattle(CAMPAIGN[Math.min(campaign.index, CAMPAIGN.length - 1)], true);
 }
 
-function startBattle(panel: PanelDef, inCampaign: boolean) {
+function startBattle(panel: PanelDef, inCampaign: boolean, daily = 0) {
   menu.hide();
   swapTo(() => {
     stage.intro = 1;
@@ -152,15 +164,15 @@ function startBattle(panel: PanelDef, inCampaign: boolean) {
     const mods: [ReturnType<typeof defaultMods>, ReturnType<typeof defaultMods>] = inCampaign
       ? [modsFrom(campaign.upgrades), rivalMods(panel.general, panel.index, campaign.upgrades)]
       : [defaultMods(), rivalMods(panel.general, panel.index, [])];
-    battle = new Battle(stage, hud, { panel, level, lesson, mods, onEnd: (r) => result(r, panel, inCampaign) });
+    battle = new Battle(stage, hud, { panel, level, lesson, mods, onEnd: (r) => result(r, panel, inCampaign, daily) });
     if (!lesson) {
-      hud.banner(`${panel.name}`, `Panel ${panel.index + 1} of 8 &middot; against ${GENERAL_NAMES[panel.general]}`);
+      hud.banner(`${panel.name}`, panel.index >= 0 ? `Panel ${panel.index + 1} of 8 &middot; against ${GENERAL_NAMES[panel.general]}` : `Against ${GENERAL_NAMES[panel.general]}`);
       setTimeout(() => hud.banner(null), 2600);
     }
   });
 }
 
-function result(r: BattleResult, panel: PanelDef, inCampaign: boolean) {
+function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0) {
   if (r.reason === 'quit') {
     hud.show(false);
     title();
@@ -181,15 +193,23 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean) {
     campaign.index = Math.min(CAMPAIGN.length, campaign.index + 1);
     store.set('campaign', campaign);
   }
+  let dailyLine = '';
+  if (daily) {
+    const best = store.get<{ day: number; time: number } | null>('daily', null);
+    const prev = best && best.day === daily ? best.time : Infinity;
+    if (r.won && r.time < prev) store.set('daily', { day: daily, time: r.time });
+    const b = Math.min(prev, r.won ? r.time : Infinity);
+    dailyLine = Number.isFinite(b) ? `<p class="kept">Your best today: ${Math.floor(b / 60)}:${Math.floor(b % 60).toString().padStart(2, '0')}. A new cloth comes at midnight UTC.</p>` : '';
+  }
   hud.show(false);
   const last = inCampaign && r.won && campaign.index >= CAMPAIGN.length;
   menu.show({
     heading: r.won ? (last ? 'The tapestry is finished' : 'Victory') : 'Defeat',
     text: `${panel.name}, ${mins}:${secs}. ${r.won ? (r.reason === 'root' ? 'You cut their root thread.' : 'You held all three holdings.') : r.reason === 'root' ? 'They cut your root thread.' : 'They held all three holdings.'}`,
-    html: stats,
+    html: stats + dailyLine,
     buttons: [
       ...(inCampaign && r.won && !last ? [{ label: 'Choose a gift for the next panel', onClick: () => giftMenu() }] : []),
-      ...(!r.won ? [{ label: 'Fight it again', onClick: () => startBattle(panel, inCampaign) }] : []),
+      ...(!r.won || daily ? [{ label: 'Fight it again', onClick: () => startBattle(panel, inCampaign, daily) }] : []),
       { label: 'Back to the title', onClick: () => title() },
     ],
   });
