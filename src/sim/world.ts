@@ -1,6 +1,6 @@
 import {
   BASE_INCOME, CAPTURE_SHARE, COLUMN_SPACING, CUT_REACH, DEFEND_RANGE, FIGHT_RANGE, FIGHT_TIME, GRID_H, GRID_W,
-  GUARD_RESPAWN, GUARD_STRENGTH, GUARDS_PER_SPOOL, HOLD_TO_WIN, HOLDING_INCOME, HOLDING_RADIUS, KIND_STATS, KNOT_COST,
+  GUARD_RESPAWN, GUARD_SALLY, GUARD_STRENGTH, GUARDS_PER_SPOOL, HOLD_TO_WIN, HOLDING_INCOME, HOLDING_RADIUS, KIND_STATS, KNOT_COST,
   MARCH_SPACING, OVER_COST, ROOT_CUT_RANGE, SOLDIER_CAP_PER_SIDE, SPOOL_CAP, START_THREAD, T_BLOCK, T_DENSE, T_LOOSE,
   UNDER_GAP, type Kind, type Side,
 } from './constants';
@@ -683,11 +683,34 @@ export class World {
         }
       }
     }
+    // spool guards: sally out at anything that comes near the spool, then walk back home
     for (const s of this.soldiers) {
       if (!s.alive || s.lineId >= 0 || !s.home) continue;
-      s.moving = false;
-      s.x = s.home.x;
-      s.y = s.home.y;
+      const sp = this.spool(s.side);
+      let foe: Soldier | null = null;
+      let best = Infinity;
+      for (const o of this.soldiers) {
+        if (!o.alive || o.side === s.side || (o.lineId >= 0 && o.s < 0)) continue;
+        const dSp = (o.x - sp.x) ** 2 + (o.y - sp.y) ** 2;
+        if (dSp > GUARD_SALLY * GUARD_SALLY) continue;
+        const d = (o.x - s.x) ** 2 + (o.y - s.y) ** 2;
+        if (d < best) {
+          best = d;
+          foe = o;
+        }
+      }
+      const goal = foe ? { x: foe.x, y: foe.y } : s.home;
+      const dx = goal.x - s.x;
+      const dy = goal.y - s.y;
+      const d = Math.hypot(dx, dy);
+      const stop = foe ? FIGHT_RANGE * 0.7 : 0.02;
+      if (d > stop && !s.fighting) {
+        const step = Math.min(d - stop, KIND_STATS.wool.speed * dt);
+        s.x += (dx / d) * step;
+        s.y += (dy / d) * step;
+        s.heading = Math.atan2(dy, dx);
+        s.moving = true;
+      } else s.moving = false;
     }
   }
 

@@ -76,7 +76,7 @@ export const CAMPAIGN: PanelDef[] = [
     latin: 'UBI EXERCITUS AD VADUM VENIT',
     general: 'weaver',
     tutorial: true,
-    spools: [P(1.2, 15), P(13, 1.2)],
+    spools: [P(1.2, 15), P(62.8, 20)],
     holdings: [P(24, 22), P(34, 14), P(44, 25)],
     shapes: [
       { type: 'river', pts: [P(30, -2), P(29, 8), P(33, 18), P(30, 28), P(32, 38)], width: 4.2, terrain: T_LOOSE },

@@ -1,1 +1,217 @@
-// entry point, filled in by the renderer phase
+import '@fontsource/im-fell-english/latin-400.css';
+import '@fontsource/im-fell-english/latin-400-italic.css';
+import '@fontsource/cormorant-garamond/latin-400.css';
+import '@fontsource/cormorant-garamond/latin-400-italic.css';
+import '@fontsource/cormorant-garamond/latin-600.css';
+import './ui/style.css';
+import { Battle, type BattleResult } from './game/battle';
+import { Stage, type Quality } from './render/stage';
+import { CAMPAIGN, GENERAL_NAMES, type PanelDef } from './sim/panels';
+import { Hud } from './ui/hud';
+import { Menu, stitchedTitle } from './ui/menus';
+
+const app = document.getElementById('app')!;
+const stage = new Stage(app);
+const hud = new Hud(document.body);
+hud.show(false);
+const menu = new Menu(document.body);
+const fade = document.createElement('div');
+fade.className = 'fade';
+document.body.append(fade);
+
+const LEVELS = ['Gentle', 'Even', 'Sharp'] as const;
+const store = {
+  get<T>(k: string, d: T): T {
+    try {
+      const v = localStorage.getItem(`selvedge.${k}`);
+      return v ? (JSON.parse(v) as T) : d;
+    } catch {
+      return d;
+    }
+  },
+  set(k: string, v: unknown) {
+    try {
+      localStorage.setItem(`selvedge.${k}`, JSON.stringify(v));
+    } catch {
+      /* private mode */
+    }
+  },
+};
+
+let quality: Quality = store.get('quality', 'high');
+stage.setQuality(quality);
+let level: 0 | 1 | 2 = store.get('level', 1);
+let campaign = store.get('campaign', { index: 0 });
+
+let battle: Battle | null = null;
+let demoCount = 0;
+
+function swapTo(make: () => void) {
+  fade.classList.add('on');
+  setTimeout(() => {
+    battle?.dispose();
+    battle = null;
+    make();
+    fade.classList.remove('on');
+  }, 700);
+}
+
+function startDemo() {
+  const panel = CAMPAIGN[(demoCount++ * 3 + 2) % CAMPAIGN.length];
+  battle = new Battle(stage, hud, {
+    panel,
+    level: 1,
+    demo: true,
+    onEnd: () => setTimeout(() => battle?.opts.demo && swapTo(startDemo), 2500),
+  });
+  stage.resetView();
+}
+
+function title() {
+  stage.intro = 0;
+  if (!battle || !battle.opts.demo) swapTo(startDemo);
+  const hasRun = campaign.index > 0;
+  menu.show({
+    transparent: true,
+    html: `${stitchedTitle('Selvedge')}<p class="tagline">A war fought with embroidered armies, tied to your spool by thread.</p>`,
+    buttons: [
+      { label: hasRun ? `Continue the campaign (${campaign.index + 1} of 8)` : 'Begin the campaign', onClick: () => startCampaign() },
+      ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = { index: 0 }), store.set('campaign', campaign), startCampaign()) }] : []),
+      { label: 'Skirmish', onClick: () => skirmishMenu() },
+      { label: 'Settings', onClick: () => settings() },
+    ],
+  });
+  (menu.root.querySelector('.btns') as HTMLElement | null)?.classList.add('late');
+}
+
+function settings() {
+  menu.show({
+    heading: 'Settings',
+    text: 'Picture quality. Lower it if the cloth stutters.',
+    rows: [
+      (['high', 'medium', 'low'] as Quality[]).map((q) => ({
+        label: q[0].toUpperCase() + q.slice(1),
+        small: true,
+        on: q === quality,
+        onClick: () => {
+          quality = q;
+          store.set('quality', q);
+          stage.setQuality(q);
+          settings();
+        },
+      })),
+      LEVELS.map((l, i) => ({
+        label: l,
+        small: true,
+        on: i === level,
+        onClick: () => {
+          level = i as 0 | 1 | 2;
+          store.set('level', level);
+          settings();
+        },
+      })),
+    ],
+    buttons: [{ label: 'Back', onClick: () => title() }],
+  });
+}
+
+function skirmishMenu() {
+  const grid = CAMPAIGN.map((p, i) => `<button class="btn" data-i="${i}">${p.name}<small>${GENERAL_NAMES[p.general]}</small></button>`).join('');
+  menu.show({
+    heading: 'Skirmish',
+    text: 'Pick a panel of the tapestry. Each has its own general.',
+    html: `<div class="panelgrid">${grid}</div>`,
+    rows: [LEVELS.map((l, i) => ({ label: l, small: true, on: i === level, onClick: () => ((level = i as 0 | 1 | 2), store.set('level', level), skirmishMenu()) }))],
+    buttons: [{ label: 'Back', onClick: () => title() }],
+  });
+  menu.root.querySelectorAll<HTMLButtonElement>('.panelgrid .btn').forEach((b) =>
+    b.addEventListener('click', () => startBattle(CAMPAIGN[Number(b.dataset.i)], false)),
+  );
+}
+
+function startCampaign() {
+  startBattle(CAMPAIGN[Math.min(campaign.index, CAMPAIGN.length - 1)], true);
+}
+
+function startBattle(panel: PanelDef, inCampaign: boolean) {
+  menu.hide();
+  swapTo(() => {
+    stage.intro = 1;
+    stage.resetView();
+    battle = new Battle(stage, hud, { panel, level, onEnd: (r) => result(r, panel, inCampaign) });
+    hud.banner(`${panel.name}`, `Panel ${panel.index + 1} of 8 &middot; against ${GENERAL_NAMES[panel.general]}`);
+    setTimeout(() => hud.banner(null), 2600);
+  });
+}
+
+function result(r: BattleResult, panel: PanelDef, inCampaign: boolean) {
+  if (r.reason === 'quit') {
+    hud.show(false);
+    title();
+    return;
+  }
+  const w = r.world;
+  const st = w.sides;
+  const mins = Math.floor(r.time / 60);
+  const secs = Math.floor(r.time % 60).toString().padStart(2, '0');
+  const stats = `<div class="result-stats">
+    <span></span><span class="h c0">You</span><span class="h c1">${GENERAL_NAMES[panel.general]}</span>
+    <span class="h">Lines cut</span><span>${st[0].stats.cuts}</span><span>${st[1].stats.cuts}</span>
+    <span class="h">Soldiers lost</span><span>${st[0].stats.soldiersLost}</span><span>${st[1].stats.soldiersLost}</span>
+    <span class="h">Thread spent</span><span>${Math.round(st[0].stats.threadSpent)}</span><span>${Math.round(st[1].stats.threadSpent)}</span>
+  </div>`;
+  if (inCampaign && r.won) {
+    campaign.index = Math.min(CAMPAIGN.length, campaign.index + 1);
+    store.set('campaign', campaign);
+  }
+  hud.show(false);
+  const last = inCampaign && r.won && campaign.index >= CAMPAIGN.length;
+  menu.show({
+    heading: r.won ? (last ? 'The tapestry is finished' : 'Victory') : 'Defeat',
+    text: `${panel.name}, ${mins}:${secs}. ${r.won ? (r.reason === 'root' ? 'You cut their root thread.' : 'You held all three holdings.') : r.reason === 'root' ? 'They cut your root thread.' : 'They held all three holdings.'}`,
+    html: stats,
+    buttons: [
+      ...(inCampaign && r.won && !last ? [{ label: `On to ${CAMPAIGN[campaign.index].name}`, onClick: () => startCampaign() }] : []),
+      ...(!r.won ? [{ label: 'Fight it again', onClick: () => startBattle(panel, inCampaign) }] : []),
+      { label: 'Back to the title', onClick: () => title() },
+    ],
+  });
+}
+
+function pauseMenu() {
+  if (!battle || battle.opts.demo) return;
+  const b = battle;
+  b.togglePause(true);
+  menu.show({
+    heading: 'The war tent',
+    text: 'The battle waits.',
+    buttons: [
+      { label: 'Back to the battle', onClick: () => (menu.hide(), b.togglePause(false)) },
+      { label: 'Start this panel again', onClick: () => startBattle(b.opts.panel, false) },
+      { label: 'Leave the battle', onClick: () => (menu.hide(), b.quit()) },
+    ],
+  });
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (menu.visible && battle && !battle.opts.demo) {
+      menu.hide();
+      battle.togglePause(false);
+    } else pauseMenu();
+  }
+});
+
+let last = performance.now();
+let t = 0;
+function frame(now: number) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  t += dt;
+  if (stage.intro < 1 && battle?.opts.demo) stage.intro = Math.min(1, stage.intro + dt * 0.18);
+  battle?.update(dt);
+  stage.render(dt, t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+title();

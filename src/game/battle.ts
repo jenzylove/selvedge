@@ -1,0 +1,392 @@
+import { KIND_STATS, OVER_COST, TICK, type Side } from '../sim/constants';
+import { dist, type Vec2 } from '../sim/geom';
+import type { PanelDef } from '../sim/panels';
+import { GENERAL_NAMES } from '../sim/panels';
+import { World, type Mods, type RoutePlan } from '../sim/world';
+import { Board } from '../render/board';
+import { Fx } from '../render/fx';
+import { SoldierLayer } from '../render/soldiers';
+import type { Stage } from '../render/stage';
+import { ThreadLayer } from '../render/threads';
+import type { Hud, Tool } from '../ui/hud';
+import { General } from './ai';
+
+export interface BattleResult {
+  won: boolean;
+  reason: 'root' | 'hold' | 'quit';
+  time: number;
+  world: World;
+}
+
+export interface BattleOpts {
+  panel: PanelDef;
+  level: 0 | 1 | 2;
+  mods?: [Mods, Mods];
+  onEnd: (r: BattleResult) => void;
+  /** a scripted battle (the tutorial) drives the rival itself */
+  noAi?: boolean;
+  /** the title screen: two generals play each other behind the menu */
+  demo?: boolean;
+}
+
+const ME: Side = 0;
+const FOE: Side = 1;
+
+/** One battle on one panel: the world, the rival general, the drawn layers and the player's hands. */
+export class Battle {
+  world: World;
+  general: General;
+  ally: General | null = null;
+  board: Board;
+  threads = new ThreadLayer();
+  soldiers = new SoldierLayer();
+  fx = new Fx();
+  tool: Tool = 'wool';
+  paused = false;
+  timeScale = 1;
+  private slowT = 0;
+  private acc = 0;
+  private t = 0;
+  private drawing: { raw: Vec2[]; plan: RoutePlan | null } | null = null;
+  private panning: { x: number; y: number; moved: boolean } | null = null;
+  private mouse = { x: 0, y: 0, p: null as Vec2 | null };
+  private ended = false;
+  private endTimer = -1;
+  private listeners: [EventTarget, string, EventListener][] = [];
+  /** hooks for the tutorial */
+  onEvent?: (e: ReturnType<World['drainEvents']>[number]) => void;
+  allowPause = true;
+  inputLocked = false;
+  pausesLeft = Infinity;
+
+  constructor(public stage: Stage, public hud: Hud, public opts: BattleOpts) {
+    this.world = new World(opts.panel, opts.mods);
+    this.general = new General(this.world, FOE, opts.panel.general, opts.level, (opts.panel.index + 1) * 977);
+    if (opts.noAi) this.general.enabled = false;
+    if (opts.level === 2) this.pausesLeft = 3;
+    if (opts.demo) {
+      this.ally = new General(this.world, ME, 'tailor', 1, 4242);
+      this.inputLocked = true;
+      this.allowPause = false;
+    }
+    this.board = new Board(opts.panel, stage.maxAniso);
+    for (const g of [this.board.group, this.threads.group, this.soldiers.group, this.fx.group]) stage.scene.add(g);
+    this.soldiers.onFray = (x, y, side, kind) => this.fx.fray(x, y, side, kind);
+    this.fx.setViewportHeight(stage.renderer.domElement.clientHeight);
+    hud.setRival(GENERAL_NAMES[opts.panel.general]);
+    hud.setTool(this.tool);
+    hud.onTool = (t) => this.setTool(t);
+    hud.onPause = () => this.togglePause();
+    hud.show(!opts.demo);
+    if (!opts.demo) this.bind();
+  }
+
+  // ---------------------------------------------------------------- input
+
+  private on(t: EventTarget, type: string, fn: (e: never) => void) {
+    t.addEventListener(type, fn as EventListener);
+    this.listeners.push([t, type, fn as EventListener]);
+  }
+
+  private bind() {
+    const cv = this.stage.renderer.domElement;
+    this.on(cv, 'contextmenu', (e: MouseEvent) => e.preventDefault());
+    this.on(cv, 'pointerdown', (e: PointerEvent) => this.down(e));
+    this.on(window, 'pointermove', (e: PointerEvent) => this.move(e));
+    this.on(window, 'pointerup', (e: PointerEvent) => this.up(e));
+    this.on(cv, 'wheel', (e: WheelEvent) => {
+      e.preventDefault();
+      const p = this.stage.pick(e.clientX, e.clientY);
+      this.stage.setZoom(this.stage.zoom * Math.exp(e.deltaY * 0.0012), p ?? undefined);
+    });
+    this.on(window, 'keydown', (e: KeyboardEvent) => this.key(e));
+    this.on(window, 'resize', () => this.fx.setViewportHeight(cv.clientHeight));
+  }
+
+  setTool(t: Tool) {
+    this.tool = t;
+    this.hud.setTool(t);
+  }
+
+  togglePause(force?: boolean) {
+    if (this.ended || !this.allowPause) return;
+    const next = force ?? !this.paused;
+    if (next && !this.paused) {
+      if (this.pausesLeft <= 0) {
+        this.hud.toast('No pauses left this battle.');
+        return;
+      }
+      this.pausesLeft--;
+    }
+    this.paused = next;
+    this.stage.pausedTarget = next ? 1 : 0;
+    this.hud.setPaused(next);
+  }
+
+  private key(e: KeyboardEvent) {
+    if (this.ended) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      this.togglePause();
+    } else if (e.key === '1') this.setTool('wool');
+    else if (e.key === '2') this.setTool('silk');
+    else if (e.key === '3') this.setTool('gold');
+    else if (e.key === 'k' || e.key === 'K') this.setTool(this.tool === 'knot' ? 'wool' : 'knot');
+    else if (e.key === 'Home' || e.key === '0') this.stage.resetView();
+    else if (e.key === 'w' || e.key === 'ArrowUp') this.stage.pan(0, -2);
+    else if (e.key === 's' || e.key === 'ArrowDown') this.stage.pan(0, 2);
+    else if (e.key === 'a' || e.key === 'ArrowLeft') this.stage.pan(-2, 0);
+    else if (e.key === 'd' || e.key === 'ArrowRight') this.stage.pan(2, 0);
+  }
+
+  private down(e: PointerEvent) {
+    if (this.ended) return;
+    const p = this.stage.pick(e.clientX, e.clientY);
+    if (e.button === 2 || e.button === 1) {
+      this.panning = { x: e.clientX, y: e.clientY, moved: false };
+      return;
+    }
+    if (e.button !== 0 || !p || this.inputLocked) return;
+    const w = this.world;
+    if (this.tool === 'knot') {
+      if (w.tieKnot(ME, p)) this.setTool('wool');
+      else this.hud.toast(w.sides[ME].thread < w.mods[ME].knotCost ? 'A knot takes 8 thread.' : 'Click on one of your own laid threads.');
+      return;
+    }
+    const c = w.crossingNear(p, 0.9);
+    if (c && this.canFlip(c)) {
+      if (!w.flipCrossing(ME, p)) this.hud.toast(`Going over costs ${OVER_COST} thread.`);
+      return;
+    }
+    if (w.findOrigin(ME, p)) {
+      this.drawing = { raw: [p], plan: null };
+      (e.target as Element).setPointerCapture?.(e.pointerId);
+    } else this.hud.toast('Start from your spool, one of your knots, a finished tip or a holding you own.');
+  }
+
+  private canFlip(c: { a: number; b: number; over: number }) {
+    const a = this.world.lines.get(c.a);
+    const b = this.world.lines.get(c.b);
+    if (!a || !b) return false;
+    const mine = a.side === ME ? a : b.side === ME ? b : null;
+    if (!mine || c.over === mine.id) return false;
+    const other = mine === a ? b : a;
+    return !(other.kind === 'gold' && mine.kind !== 'gold');
+  }
+
+  private move(e: PointerEvent) {
+    this.mouse.x = e.clientX;
+    this.mouse.y = e.clientY;
+    if (this.panning) {
+      const dx = e.clientX - this.panning.x;
+      const dy = e.clientY - this.panning.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) this.panning.moved = true;
+      const k = 0.06 * this.stage.zoom;
+      this.stage.pan(-dx * k, -dy * k);
+      this.panning.x = e.clientX;
+      this.panning.y = e.clientY;
+      return;
+    }
+    const p = this.stage.pick(e.clientX, e.clientY);
+    this.mouse.p = p;
+    if (this.drawing && p) {
+      const last = this.drawing.raw[this.drawing.raw.length - 1];
+      if (dist(last, p) > 0.3) this.drawing.raw.push(p);
+    }
+  }
+
+  private up(e: PointerEvent) {
+    if (this.panning && (e.button === 2 || e.button === 1)) {
+      const wasClick = !this.panning.moved;
+      this.panning = null;
+      if (wasClick && e.button === 2 && !this.inputLocked) {
+        const p = this.stage.pick(e.clientX, e.clientY);
+        if (p && !this.world.retreat(ME, p)) this.hud.toast('Right click one of your own threads to cut it and fall back.');
+      }
+      return;
+    }
+    if (!this.drawing || e.button !== 0) return;
+    const d = this.drawing;
+    this.drawing = null;
+    const plan = this.world.planRoute(ME, this.tool === 'knot' ? 'wool' : this.tool, d.raw);
+    if (plan.valid) this.world.commitRoute(plan);
+    else if (d.raw.length > 3 && plan.reason !== 'too short') this.hud.toast(plan.reason);
+  }
+
+  // ---------------------------------------------------------------- tick
+
+  private hoverTip() {
+    const { x, y, p } = this.mouse;
+    const w = this.world;
+    if (this.drawing) {
+      const kind = this.tool === 'knot' ? 'wool' : this.tool;
+      const plan = w.planRoute(ME, kind, this.drawing.raw);
+      this.drawing.plan = plan;
+      if (plan.pts.length >= 2) {
+        if (plan.valid) {
+          const what = plan.target ? ' &middot; <b>snip</b> at the tip' : '';
+          const crossings = plan.crossings.length ? ` &middot; ${plan.crossings.length} crossing${plan.crossings.length > 1 ? 's' : ''}` : '';
+          this.hud.tip(x, y, `<b>${plan.pts.length - 1}</b> spans &middot; <b>${plan.cost.toFixed(0)}</b> thread &middot; <b>${plan.soldiers}</b> ${KIND_STATS[kind] && kind === 'gold' ? 'knights' : kind === 'silk' ? 'raiders' : 'footmen'}${what}${crossings}`);
+        } else this.hud.tip(x, y, plan.reason, true);
+      } else this.hud.tip(x, y, null);
+      return;
+    }
+    if (!p || this.inputLocked) {
+      this.hud.tip(x, y, null);
+      return;
+    }
+    if (this.tool === 'knot') {
+      const n = w.nearestOwnNode(ME, p, 0.8);
+      this.hud.tip(x, y, n ? `Tie a knot here &middot; <b>${w.mods[ME].knotCost}</b> thread` : 'Click one of your threads', !n);
+      return;
+    }
+    const c = w.crossingNear(p, 0.9);
+    if (c && this.canFlip(c)) {
+      this.hud.tip(x, y, `Click to go over &middot; <b>${OVER_COST}</b> thread`);
+      return;
+    }
+    const o = w.findOrigin(ME, p);
+    if (o) {
+      this.hud.tip(x, y, `Drag to march from your ${o.label}`);
+      return;
+    }
+    this.hud.tip(x, y, null);
+  }
+
+  update(dt: number) {
+    this.t += dt;
+    if (this.slowT > 0) {
+      this.slowT -= dt;
+      this.timeScale = 0.3 + 0.7 * Math.max(0, 1 - this.slowT / 0.7) ** 2;
+    } else this.timeScale = 1;
+    const simDt = this.paused ? 0 : dt * this.timeScale;
+    if (!this.ended) {
+      this.acc += simDt;
+      let n = 0;
+      while (this.acc >= TICK && n < 8) {
+        this.general.step(TICK);
+        this.ally?.step(TICK);
+        this.world.step(TICK);
+        this.acc -= TICK;
+        n++;
+        this.handleEvents();
+      }
+    } else if (this.endTimer > 0) {
+      this.endTimer -= dt;
+      if (this.endTimer <= 0) this.finish();
+    }
+    if (!this.opts.demo) this.hoverTip();
+    const origin = !this.drawing && this.mouse.p && this.tool !== 'knot' && !this.inputLocked ? this.world.findOrigin(ME, this.mouse.p) : null;
+    this.threads.showOrigin(this.drawing ? this.drawing.raw[0] && this.world.findOrigin(ME, this.drawing.raw[0])?.point || null : origin?.point ?? null, this.t);
+    this.threads.showPlan(this.drawing?.plan ?? null, this.drawing?.raw ?? null, this.t);
+    this.threads.sync(this.world, ME);
+    this.threads.syncCrossings(this.world, ME, this.t);
+    this.threads.stepRopes(dt * (this.paused ? 0.05 : this.timeScale));
+    this.soldiers.update(this.world, this.stage.camera, this.paused ? 0 : dt * this.timeScale, this.t, ME);
+    this.board.update(this.world, dt, this.t);
+    this.fx.update(this.paused ? 0 : dt * this.timeScale);
+    this.hud.update(this.world, ME);
+  }
+
+  private handleEvents() {
+    const evs = this.world.drainEvents();
+    let unravelled: [number, number] = [0, 0];
+    for (const e of evs) {
+      this.onEvent?.(e);
+      switch (e.type) {
+        case 'route':
+          if (this.world.lines.get(e.lineId)?.parent.type === 'spool') this.board.pulseSpool(e.side);
+          break;
+        case 'snip':
+          if (!e.retreat) {
+            this.fx.snip(e.pos, e.side, e.kind);
+            this.stage.shake = Math.min(1, this.stage.shake + 0.35);
+          } else this.fx.sparks(e.pos, 8, 0xfff0d0);
+          break;
+        case 'unravel': {
+          this.threads.unravel(e.pts, e.side, e.kind);
+          const lost = Math.round(this.lostOn(e.pts));
+          unravelled[e.side] += lost;
+          break;
+        }
+        case 'clash':
+          this.fx.dust(e.pos, e.size);
+          break;
+        case 'battle':
+          this.fx.wave(e.pos, 1.6 + e.size * 0.15, 0.5, e.winner === -1 ? 0xfff0d0 : e.winner === ME ? 0x9cc8f0 : 0xf0a090);
+          this.fx.dust(e.pos, e.size);
+          break;
+        case 'knot':
+          this.fx.sparks(e.pos, 16);
+          break;
+        case 'cross':
+          this.fx.sparks(e.pos, 14, 0xfff2c0, 0.4);
+          this.fx.wave(e.pos, 1, 0.35, 0xffe6a0);
+          break;
+        case 'holding': {
+          const h = this.world.holdings[e.index];
+          this.fx.wave(h.pos, 2.6, 0.9, e.owner === -1 ? 0xfff0d0 : e.owner === ME ? 0x8ec0f0 : 0xf09080);
+          this.fx.sparks(h.pos, 24);
+          if (e.owner === ME) this.hud.toast('A holding is yours: +1 thread a second.', ME);
+          else if (e.owner === FOE) this.hud.toast('They took a holding.', FOE);
+          break;
+        }
+        case 'win':
+          if (this.opts.demo) this.opts.onEnd({ won: e.side === ME, reason: e.reason, time: this.world.time, world: this.world });
+          else this.endBattle(e.side === ME, e.reason);
+          break;
+        default:
+          break;
+      }
+    }
+    for (const side of [0, 1] as Side[]) {
+      const n = unravelled[side];
+      if (n <= 0 || this.opts.demo) continue;
+      if (n >= 6) this.slowT = 0.7;
+      this.hud.toast(side === ME ? `Your line was cut: ${n} soldiers unravelled.` : `Snip! ${n} of theirs unravelled.`, side === ME ? FOE : ME);
+    }
+    unravelled = [0, 0];
+  }
+
+  /** How many soldiers were standing on the loose stretch (counted from the fray the sim already applied). */
+  private lostOn(pts: Vec2[]) {
+    return Math.max(0, Math.round((pts.length - 1) / 4));
+  }
+
+  private endBattle(won: boolean, reason: 'root' | 'hold') {
+    if (this.ended) return;
+    this.ended = true;
+    this.endTimer = 3.8;
+    this.slowT = 0.7;
+    this.togglePauseOff();
+    this.hud.banner(won ? 'Victory' : 'Defeat', reason === 'root' ? (won ? 'You cut their root thread.' : 'They cut your root thread.') : won ? 'You held all three for 45 seconds.' : 'They held all three for 45 seconds.');
+  }
+
+  private togglePauseOff() {
+    this.paused = false;
+    this.stage.pausedTarget = 0;
+    this.hud.setPaused(false);
+  }
+
+  quit() {
+    if (this.ended) return;
+    this.ended = true;
+    this.opts.onEnd({ won: false, reason: 'quit', time: this.world.time, world: this.world });
+  }
+
+  private finish() {
+    this.hud.banner(null);
+    const w = this.world;
+    this.opts.onEnd({ won: w.winner === ME, reason: w.winReason ?? 'quit', time: w.time, world: w });
+  }
+
+  dispose() {
+    for (const [t, type, fn] of this.listeners) t.removeEventListener(type, fn);
+    this.listeners = [];
+    for (const g of [this.board.group, this.threads.group, this.soldiers.group, this.fx.group]) this.stage.scene.remove(g);
+    this.board.dispose();
+    this.hud.tip(0, 0, null);
+    this.hud.setPaused(false);
+    this.stage.pausedTarget = 0;
+  }
+}

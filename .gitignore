@@ -4,3 +4,5 @@ dist
 *.local
 .env
 .netlify
+dbg/
+vitest.dbg.config.ts

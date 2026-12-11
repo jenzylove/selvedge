@@ -54,3 +54,6 @@ export const T_PLAIN = 0;
 export const T_LOOSE = 1; // loose weave: half speed
 export const T_DENSE = 2; // dense weave: lines inside are hidden from the rival
 export const T_BLOCK = 3; // embroidered woods / stone: impassable
+
+/** Spool guards leave their posts for any enemy soldier this close to the spool. */
+export const GUARD_SALLY = 5;
