@@ -1,0 +1,56 @@
+// Starting numbers from the Selvedge design card. One "span" is one world unit.
+
+export const GRID_W = 64;
+export const GRID_H = 36;
+
+export type Side = 0 | 1; // 0 = you (blue), 1 = rival (red)
+export type Kind = 'wool' | 'silk' | 'gold';
+export const KINDS: Kind[] = ['wool', 'silk', 'gold'];
+
+export interface KindStats {
+  cost: number; // thread per span
+  speed: number; // spans per second
+  strength: number;
+  cutTime: number; // seconds to snip
+}
+
+export const KIND_STATS: Record<Kind, KindStats> = {
+  wool: { cost: 1, speed: 3, strength: 3, cutTime: 0.5 },
+  silk: { cost: 2, speed: 6, strength: 1, cutTime: 0.25 },
+  gold: { cost: 4, speed: 4, strength: 5, cutTime: 0.5 },
+};
+
+export const BASE_INCOME = 2; // thread per second
+export const HOLDING_INCOME = 1; // per holding per second
+export const SPOOL_CAP = 120;
+export const START_THREAD = 70;
+
+export const MARCH_SPACING = 4; // one soldier per 4 spans of line
+export const COLUMN_SPACING = 0.55; // how tight a halted column packs at the tip
+export const SOLDIER_CAP_PER_SIDE = 150;
+
+export const FIGHT_RANGE = 1;
+export const FIGHT_TIME = 0.8;
+export const DEFEND_RANGE = 1.5; // an enemy soldier this close to a cut point stops the snip
+export const CUT_REACH = 0.6; // a route tip this close to an enemy line is a cut order
+export const CAPTURE_SHARE = 0.3;
+
+export const KNOT_COST = 8;
+export const OVER_COST = 3;
+export const UNDER_GAP = 0.4; // soldiers pinned under a crossing stop this far before it
+
+export const HOLDING_RADIUS = 1.6;
+export const HOLD_TO_WIN = 45;
+export const ROOT_CUT_RANGE = 3;
+
+export const GUARDS_PER_SPOOL = 3;
+export const GUARD_RESPAWN = 18;
+export const GUARD_STRENGTH = 3;
+
+export const TICK = 1 / 30;
+
+// Terrain codes on the cloth grid.
+export const T_PLAIN = 0;
+export const T_LOOSE = 1; // loose weave: half speed
+export const T_DENSE = 2; // dense weave: lines inside are hidden from the rival
+export const T_BLOCK = 3; // embroidered woods / stone: impassable
