@@ -138,9 +138,12 @@ function startBattle(panel: PanelDef, inCampaign: boolean) {
   swapTo(() => {
     stage.intro = 1;
     stage.resetView();
-    battle = new Battle(stage, hud, { panel, level, onEnd: (r) => result(r, panel, inCampaign) });
-    hud.banner(`${panel.name}`, `Panel ${panel.index + 1} of 8 &middot; against ${GENERAL_NAMES[panel.general]}`);
-    setTimeout(() => hud.banner(null), 2600);
+    const lesson = inCampaign && !!panel.tutorial;
+    battle = new Battle(stage, hud, { panel, level, lesson, onEnd: (r) => result(r, panel, inCampaign) });
+    if (!lesson) {
+      hud.banner(`${panel.name}`, `Panel ${panel.index + 1} of 8 &middot; against ${GENERAL_NAMES[panel.general]}`);
+      setTimeout(() => hud.banner(null), 2600);
+    }
   });
 }
 

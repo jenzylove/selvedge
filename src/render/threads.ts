@@ -49,6 +49,7 @@ export class ThreadLayer {
   private ropes: THREE.InstancedMesh;
   private crossRings: THREE.InstancedMesh;
   private targetMark: THREE.Mesh;
+  private hint: THREE.InstancedMesh;
   private originMark: THREE.Mesh;
   private aLen: THREE.InstancedBufferAttribute;
   private aPhase: THREE.InstancedBufferAttribute;
@@ -120,6 +121,13 @@ export class ThreadLayer {
     this.crossRings.count = 0;
     this.crossRings.frustumCulled = false;
     this.group.add(this.crossRings);
+
+    // a golden basting line the tutorial uses to show where to draw
+    this.hint = new THREE.InstancedMesh(dash, new THREE.MeshBasicMaterial({ color: 0xffd77a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }), 300);
+    this.hint.count = 0;
+    this.hint.frustumCulled = false;
+    this.hint.renderOrder = 6;
+    this.group.add(this.hint);
 
     const tm = new THREE.RingGeometry(0.5, 0.7, 6);
     tm.rotateX(-Math.PI / 2);
@@ -295,6 +303,39 @@ export class ThreadLayer {
     } else this.targetMark.visible = false;
     this.preview.count = n;
     this.preview.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Show (or clear) a guide path: dashes that run toward its end. */
+  showHint(pts: Vec2[] | null, t: number) {
+    let n = 0;
+    if (pts && pts.length >= 2) {
+      let total = 0;
+      for (let i = 1; i < pts.length; i++) total += dist(pts[i - 1], pts[i]);
+      const along = (d: number): Vec2 => {
+        for (let i = 1; i < pts.length; i++) {
+          const L = dist(pts[i - 1], pts[i]);
+          if (d <= L || i === pts.length - 1) {
+            const f = Math.min(1, d / (L || 1));
+            return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f };
+          }
+          d -= L;
+        }
+        return pts[pts.length - 1];
+      };
+      // reveal along the path in a loop, so it reads as 'drag this way'
+      const reveal = ((t * 0.6) % 1.4) * total;
+      for (let d = (t * 1.2) % 0.7; d < Math.min(total, reveal) && n < 299; d += 0.7) {
+        const a = along(d);
+        const b = along(Math.min(total, d + 0.4));
+        const A = toWorld(a, 0.24);
+        const B = toWorld(b, 0.24);
+        const v = B.clone().sub(A);
+        this.tmpM.compose(A.add(B).multiplyScalar(0.5), this.tmpQ.setFromAxisAngle(this.up, Math.atan2(-v.z, v.x)), new THREE.Vector3(v.length(), 1.2, 1.6));
+        this.hint.setMatrixAt(n++, this.tmpM);
+      }
+    }
+    this.hint.count = n;
+    this.hint.instanceMatrix.needsUpdate = true;
   }
 
   private dash(i: number, a: Vec2, b: Vec2, bad = false) {

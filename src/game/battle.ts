@@ -10,6 +10,7 @@ import type { Stage } from '../render/stage';
 import { ThreadLayer } from '../render/threads';
 import type { Hud, Tool } from '../ui/hud';
 import { General } from './ai';
+import { Lesson } from './lesson';
 
 export interface BattleResult {
   won: boolean;
@@ -27,6 +28,8 @@ export interface BattleOpts {
   noAi?: boolean;
   /** the title screen: two generals play each other behind the menu */
   demo?: boolean;
+  /** run the guided first battle (River Ford, campaign only) */
+  lesson?: boolean;
 }
 
 const ME: Side = 0;
@@ -58,6 +61,7 @@ export class Battle {
   allowPause = true;
   inputLocked = false;
   pausesLeft = Infinity;
+  lesson: Lesson | null = null;
 
   constructor(public stage: Stage, public hud: Hud, public opts: BattleOpts) {
     this.world = new World(opts.panel, opts.mods);
@@ -79,6 +83,7 @@ export class Battle {
     hud.onPause = () => this.togglePause();
     hud.show(!opts.demo);
     if (!opts.demo) this.bind();
+    if (opts.lesson) this.lesson = new Lesson(this);
   }
 
   // ---------------------------------------------------------------- input
@@ -236,7 +241,7 @@ export class Battle {
       return;
     }
     if (this.tool === 'knot') {
-      const n = w.nearestOwnNode(ME, p, 0.8);
+      const n = w.nearestOwnNode(ME, p, 1.0, true);
       this.hud.tip(x, y, n ? `Tie a knot here &middot; <b>${w.mods[ME].knotCost}</b> thread` : 'Click one of your threads', !n);
       return;
     }
@@ -271,11 +276,14 @@ export class Battle {
         n++;
         this.handleEvents();
       }
+      // orders given while paused (routes, knots, crossings) still need their effects now
+      if (this.paused) this.handleEvents();
     } else if (this.endTimer > 0) {
       this.endTimer -= dt;
       if (this.endTimer <= 0) this.finish();
     }
     if (!this.opts.demo) this.hoverTip();
+    this.lesson?.update(dt);
     const origin = !this.drawing && this.mouse.p && this.tool !== 'knot' && !this.inputLocked ? this.world.findOrigin(ME, this.mouse.p) : null;
     this.threads.showOrigin(this.drawing ? this.drawing.raw[0] && this.world.findOrigin(ME, this.drawing.raw[0])?.point || null : origin?.point ?? null, this.t);
     this.threads.showPlan(this.drawing?.plan ?? null, this.drawing?.raw ?? null, this.t);
@@ -293,6 +301,7 @@ export class Battle {
     let unravelled: [number, number] = [0, 0];
     for (const e of evs) {
       this.onEvent?.(e);
+      this.lesson?.onEvent(e);
       switch (e.type) {
         case 'route':
           if (this.world.lines.get(e.lineId)?.parent.type === 'spool') this.board.pulseSpool(e.side);
@@ -381,6 +390,8 @@ export class Battle {
   }
 
   dispose() {
+    this.lesson?.dispose();
+    this.threads.showHint(null, 0);
     for (const [t, type, fn] of this.listeners) t.removeEventListener(type, fn);
     this.listeners = [];
     for (const g of [this.board.group, this.threads.group, this.soldiers.group, this.fx.group]) this.stage.scene.remove(g);

@@ -214,12 +214,12 @@ export class World {
   }
 
   /** Nearest laid node of one of `side`'s own lines. */
-  nearestOwnNode(side: Side, p: Vec2, reach: number) {
+  nearestOwnNode(side: Side, p: Vec2, reach: number, planned = false) {
     let best: { line: Line; idx: number; d2: number } | null = null;
     const r2 = reach * reach;
     for (const l of this.lines.values()) {
       if (!l.alive || l.side !== side) continue;
-      const maxI = Math.min(l.pts.length - 1, Math.floor(l.laid + 1e-6));
+      const maxI = planned ? l.pts.length - 2 : Math.min(l.pts.length - 1, Math.floor(l.laid + 1e-6));
       for (let i = 0; i <= maxI; i++) {
         const d = dist2(p, l.pts[i]);
         if (d <= r2 && (!best || d < best.d2)) best = { line: l, idx: i, d2: d };
@@ -388,10 +388,10 @@ export class World {
   tieKnot(side: Side, p: Vec2): boolean {
     const cost = this.mods[side].knotCost;
     if (this.sides[side].thread < cost) return false;
-    const n = this.nearestOwnNode(side, p, 1.0);
+    // a knot can go anywhere on your own line, stitched or still planned (that's what pausing is for)
+    const n = this.nearestOwnNode(side, p, 1.0, true);
     if (!n || n.idx < 1) return false;
     const l = n.line;
-    if (n.idx > l.laid - 0.5) return false;
     if (l.knots.includes(n.idx) || (l.anchorKnot && n.idx === 0)) return false;
     l.knots.push(n.idx);
     l.knots.sort((a, b) => a - b);
