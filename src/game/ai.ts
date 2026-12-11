@@ -1,4 +1,4 @@
-import { HOLDING_RADIUS, KIND_STATS, KNOT_COST, OVER_COST, ROOT_CUT_RANGE, type Kind, type Side } from '../sim/constants';
+import { HOLDING_RADIUS, KIND_STATS, KNOT_COST, OVER_COST, ROOT_CUT_RANGE, SOLDIER_CAP_PER_SIDE, type Kind, type Side } from '../sim/constants';
 import { dist, type Vec2 } from '../sim/geom';
 import type { GeneralId } from '../sim/panels';
 import { Rng } from '../sim/rng';
@@ -29,7 +29,8 @@ const PERSONAS: Record<GeneralId, Persona> = {
 type Action =
   | { kind: 'route'; plan: RoutePlan; score: number; why: string; key?: string }
   | { kind: 'knot'; pos: Vec2; score: number; why: string; key?: string }
-  | { kind: 'flip'; pos: Vec2; score: number; why: string; key?: string };
+  | { kind: 'flip'; pos: Vec2; score: number; why: string; key?: string }
+  | { kind: 'retreat'; pos: Vec2; score: number; why: string; key?: string };
 
 /** A rival general. Looks at the cloth every couple of seconds and makes one move. */
 export class General {
@@ -68,6 +69,7 @@ export class General {
     const w = this.world;
     if (act.kind === 'route') w.commitRoute(act.plan);
     else if (act.kind === 'knot') w.tieKnot(this.side, act.pos);
+    else if (act.kind === 'retreat') w.retreat(this.side, act.pos);
     else w.flipCrossing(this.side, act.pos);
   }
 
@@ -279,6 +281,23 @@ export class General {
         const sOn = mine === a ? c.as : c.bs;
         const pinned = w.soldiersOf(mine.id).filter((s) => s.s <= sOn + 0.01 && !s.moving).length;
         if (pinned > 0 && this.since(`flip${c.id}`) > 4) acts.push({ kind: 'flip', pos: c.pos, score: (pinned * 1.2 + 3) * P.flipW + noise(), why: 'flip a crossing', key: `flip${c.id}` });
+      }
+    }
+
+    // --- a full army can't raise another column: wind in a line that's doing nothing
+    if (w.armySize(me) >= SOLDIER_CAP_PER_SIDE - 6) {
+      let idle: { l: Line; n: number } | null = null;
+      for (const l of w.lines.values()) {
+        if (!l.alive || l.side !== me || l.target) continue;
+        const tip = l.pts[l.pts.length - 1];
+        if (w.holdings.some((h) => dist(h.pos, tip) < HOLDING_RADIUS + 0.5 && h.owner !== foe)) continue;
+        const ss = w.soldiersOf(l.id);
+        if (!ss.length || ss.some((q) => q.moving || q.fighting || q.cutting)) continue;
+        if (!idle || ss.length > idle.n) idle = { l, n: ss.length };
+      }
+      if (idle && this.since(`wind${idle.l.id}`) > 6) {
+        const at = idle.l.knots.length ? idle.l.knots[0] + 1 : Math.min(2, idle.l.pts.length - 1);
+        acts.push({ kind: 'retreat', pos: idle.l.pts[at], score: 6 + idle.n * 0.3, why: 'wind in an idle line', key: `wind${idle.l.id}` });
       }
     }
 
