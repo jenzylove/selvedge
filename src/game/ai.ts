@@ -176,6 +176,32 @@ export class General {
     return n;
   }
 
+  /** Our soldiers standing at a place. */
+  private present(pos: Vec2, r = HOLDING_RADIUS + 1) {
+    let n = 0;
+    for (const q of this.world.soldiers) if (q.alive && q.side === this.side && q.lineId >= 0 && !q.moving && (q.x - pos.x) ** 2 + (q.y - pos.y) ** 2 <= r * r) n++;
+    return n;
+  }
+
+  /** Where an enemy line enters a holding we want: cutting it there frees the holding. */
+  private holdingCuts(l: Line) {
+    const w = this.world;
+    const out: { pt: Vec2; s: number; value: number }[] = [];
+    for (const h of w.holdings) {
+      if (h.owner === this.side && !h.contested) continue;
+      const i = l.pts.findIndex((p, k) => k <= l.laid && dist(p, h.pos) < HOLDING_RADIUS + 0.4);
+      if (i < 0) continue;
+      const knotBefore = l.knots.filter((k) => k < i).pop() ?? (l.anchorKnot ? 0 : -1);
+      const s = Math.max(knotBefore + 0.6, i - 1.8);
+      if (s <= 0.3 || s >= l.laid) continue;
+      const p0 = l.pts[Math.floor(s)];
+      const p1 = l.pts[Math.min(l.pts.length - 1, Math.floor(s) + 1)];
+      const f = s - Math.floor(s);
+      out.push({ pt: { x: p0.x + (p1.x - p0.x) * f, y: p0.y + (p1.y - p0.y) * f }, s, value: h.owner === this.enemy() ? 9 : 6 });
+    }
+    return out;
+  }
+
   decide(): Action | null {
     const w = this.world;
     const me = this.side;
@@ -227,6 +253,8 @@ export class General {
       if (h.owner === me && !h.contested) return;
       const coming = this.enRoute(h.pos);
       if (coming >= 6 && full < 0.8) return;
+      // already standing there and it's still contested: more soldiers won't help, the crossing line must be cut
+      if (h.contested && this.present(h.pos) >= 4) return;
       if (this.since(`hold${hi}`) < 6) return;
       for (const o of this.nearestOrigins(h.pos, 2)) {
         for (const kind of new Set(P.kinds)) {
@@ -234,7 +262,7 @@ export class General {
           if (!plan) continue;
           const def = this.defence(h.pos, HOLDING_RADIUS + 3);
           if (this.columnStrength(plan) + coming * 2 <= def) continue;
-          const value = (h.owner === foe ? 9 : 7) + (h.contested ? 4 : 0) + (owned === 2 ? 8 : 0);
+          const value = (h.owner === foe ? 9 : 7) + (h.contested ? 4 : 0) + (owned === 2 ? 8 : 0) + (w.holdTimer[foe] > 0 ? 10 : 0);
           const kindBias = kind === P.kinds[0] ? 2 : 0;
           const push = full > 0.7 ? plan.soldiers * 1.2 : 0;
           acts.push({ kind: 'route', plan, score: value * P.holdW + kindBias + push + plan.soldiers * 0.6 - plan.cost * 0.06 - coming * 0.8 + noise(), why: 'march on a holding', key: `hold${hi}` });
@@ -268,6 +296,24 @@ export class General {
       }
     }
 
+    // --- cut enemy lines that hold or contest a holding, even with no soldiers on them
+    for (const l of w.lines.values()) {
+      if (!l.alive || l.side !== foe || l.laid < 2) continue;
+      if (this.alreadyCutting(l.id) || this.since(`cut${l.id}`) < 8) continue;
+      for (const c of this.holdingCuts(l)) {
+        if (w.nodeHidden(l, c.s)) continue;
+        const def = this.defence(c.pt, 2.5);
+        for (const o of this.nearestOrigins(c.pt, 2)) {
+          for (const kind of [P.kinds[0], 'silk'] as Kind[]) {
+            const plan = this.bestPlan(o, c.pt, kind, thread, (p) => p.target?.lineId === l.id);
+            if (!plan || this.columnStrength(plan) <= def * 1.1) continue;
+            const urgent = w.holdTimer[foe] > 0 ? 14 : w.holdingsOwned(foe) >= 2 ? 6 : 0;
+            acts.push({ kind: 'route', plan, score: (c.value + urgent) * P.holdW + 2 - plan.cost * 0.06 + noise(), why: 'free a holding', key: `cut${l.id}` });
+          }
+        }
+      }
+    }
+
     // --- flip crossings where our column is held under
     if (thread >= OVER_COST) {
       for (const c of w.crossings) {
@@ -290,7 +336,7 @@ export class General {
       for (const l of w.lines.values()) {
         if (!l.alive || l.side !== me || l.target) continue;
         const tip = l.pts[l.pts.length - 1];
-        if (w.holdings.some((h) => dist(h.pos, tip) < HOLDING_RADIUS + 0.5 && h.owner !== foe)) continue;
+        if (w.holdings.some((h) => dist(h.pos, tip) < HOLDING_RADIUS + 0.5 && h.owner === me && !h.contested)) continue;
         const ss = w.soldiersOf(l.id);
         if (!ss.length || ss.some((q) => q.moving || q.fighting || q.cutting)) continue;
         if (!idle || ss.length > idle.n) idle = { l, n: ss.length };
