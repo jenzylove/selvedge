@@ -22,7 +22,8 @@ npm run build      # static files in dist/, index.html at the root
 ### Controls
 
 - Drag from your spool, a knot, a thread tip or a holding you own: lay a thread (1 wool, 2 silk, 3 gold)
-- Drag across an enemy thread: snip it
+- Lay your thread across theirs: your soldiers snip it when they reach it
+- Right click your own thread: wind it back in
 - K then click your thread: tie a knot
 - Click a crossing: go over (pins the thread under it)
 - Space: pause and plan. Esc: war tent. M: sound on or off
@@ -31,7 +32,7 @@ npm run build      # static files in dist/, index.html at the root
 ## Game modes
 
 - **Campaign:** eight panels, starting with the guided River Ford. Pick one gift between panels.
-- **Skirmish:** any panel against any of the four generals (Weaver, Cutter, Queen, Tailor).
+- **Skirmish:** any of the eight panels, against that panel's general (Weaver, Cutter, Queen or Tailor), at three levels.
 - **The daily panel:** one seeded cloth a day, the same for everyone, with your best time kept.
 
 ## Optional keys (the game runs without them)
