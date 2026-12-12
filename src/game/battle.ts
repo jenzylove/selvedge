@@ -17,6 +17,8 @@ export interface BattleResult {
   reason: 'root' | 'hold' | 'quit';
   time: number;
   world: World;
+  /** loose thread from every snip, for the tapestry */
+  unravels: { side: Side; pts: Vec2[] }[];
 }
 
 export interface BattleOpts {
@@ -62,6 +64,7 @@ export class Battle {
   inputLocked = false;
   pausesLeft = Infinity;
   lesson: Lesson | null = null;
+  unravels: { side: Side; pts: Vec2[] }[] = [];
 
   constructor(public stage: Stage, public hud: Hud, public opts: BattleOpts) {
     this.world = new World(opts.panel, opts.mods);
@@ -314,6 +317,7 @@ export class Battle {
           break;
         case 'unravel': {
           this.threads.unravel(e.pts, e.side, e.kind);
+          if (!e.retreat && this.unravels.length < 80) this.unravels.push({ side: e.side, pts: e.pts.map((p) => ({ ...p })) });
           const lost = Math.round(this.lostOn(e.pts));
           unravelled[e.side] += lost;
           break;
@@ -341,7 +345,7 @@ export class Battle {
           break;
         }
         case 'win':
-          if (this.opts.demo) this.opts.onEnd({ won: e.side === ME, reason: e.reason, time: this.world.time, world: this.world });
+          if (this.opts.demo) this.opts.onEnd({ won: e.side === ME, reason: e.reason, time: this.world.time, world: this.world, unravels: this.unravels });
           else this.endBattle(e.side === ME, e.reason);
           break;
         default:
@@ -380,13 +384,13 @@ export class Battle {
   quit() {
     if (this.ended) return;
     this.ended = true;
-    this.opts.onEnd({ won: false, reason: 'quit', time: this.world.time, world: this.world });
+    this.opts.onEnd({ won: false, reason: 'quit', time: this.world.time, world: this.world, unravels: this.unravels });
   }
 
   private finish() {
     this.hud.banner(null);
     const w = this.world;
-    this.opts.onEnd({ won: w.winner === ME, reason: w.winReason ?? 'quit', time: w.time, world: w });
+    this.opts.onEnd({ won: w.winner === ME, reason: w.winReason ?? 'quit', time: w.time, world: w, unravels: this.unravels });
   }
 
   dispose() {

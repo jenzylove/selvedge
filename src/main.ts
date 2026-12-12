@@ -12,6 +12,8 @@ import { Menu, stitchedTitle } from './ui/menus';
 import { modsFrom, offer, rivalMods, upgradeById, type Upgrade } from './game/upgrades';
 import { defaultMods } from './sim/world';
 import { Rng } from './sim/rng';
+import { panelDataUrl, recordOf, weavePanel } from './ui/tapestry';
+import { canWeave, falWeave } from './game/weave';
 
 const app = document.getElementById('app')!;
 const stage = new Stage(app);
@@ -87,6 +89,7 @@ function title() {
     buttons: [
       { label: hasRun ? `Continue the campaign (${campaign.index + 1} of 8)` : 'Begin the campaign', onClick: () => startCampaign() },
       ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = freshCampaign()), store.set('campaign', campaign), startCampaign()) }] : []),
+      ...(campaign.won.some(Boolean) ? [{ label: 'The tapestry', onClick: () => tapestryView() }] : []),
       { label: 'Skirmish', onClick: () => skirmishMenu() },
       { label: 'The daily panel', onClick: () => startDaily() },
       { label: 'Settings', onClick: () => settings() },
@@ -188,8 +191,20 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
     <span class="h">Soldiers lost</span><span>${st[0].stats.soldiersLost}</span><span>${st[1].stats.soldiersLost}</span>
     <span class="h">Thread spent</span><span>${Math.round(st[0].stats.threadSpent)}</span><span>${Math.round(st[1].stats.threadSpent)}</span>
   </div>`;
+  let woven = '';
   if (inCampaign && r.won && campaign.index === panel.index) {
     campaign.won[panel.index] = { time: r.time, reason: r.reason };
+    woven = panelDataUrl(panel, recordOf(r.world, r.unravels, true));
+    store.set(`panel.${panel.index}`, woven);
+    const idx = panel.index;
+    if (canWeave()) {
+      falWeave(woven, panel.name, true).then((img) => {
+        if (!img) return;
+        store.set(`panel.${idx}`, img);
+        const el = document.querySelector<HTMLImageElement>(`img.woven[data-i="${idx}"]`);
+        if (el) el.src = img;
+      });
+    }
     campaign.index = Math.min(CAMPAIGN.length, campaign.index + 1);
     store.set('campaign', campaign);
   }
@@ -206,13 +221,33 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
   menu.show({
     heading: r.won ? (last ? 'The tapestry is finished' : 'Victory') : 'Defeat',
     text: `${panel.name}, ${mins}:${secs}. ${r.won ? (r.reason === 'root' ? 'You cut their root thread.' : 'You held all three holdings.') : r.reason === 'root' ? 'They cut your root thread.' : 'They held all three holdings.'}`,
-    html: stats + dailyLine,
+    html: (woven ? `<div class="woven-wrap"><img class="woven" data-i="${panel.index}" src="${woven}" alt="${panel.name}, woven"><p class="kept">Woven into your tapestry${canWeave() ? '. The weavers are finishing it.' : '.'}</p></div>` : '') + stats + dailyLine,
     buttons: [
       ...(inCampaign && r.won && !last ? [{ label: 'Choose a gift for the next panel', onClick: () => giftMenu() }] : []),
+      ...(last ? [{ label: 'Unroll the whole tapestry', onClick: () => tapestryView() }] : []),
       ...(!r.won || daily ? [{ label: 'Fight it again', onClick: () => startBattle(panel, inCampaign, daily) }] : []),
       { label: 'Back to the title', onClick: () => title() },
     ],
   });
+}
+
+/** The campaign as one long scroll: every won battle woven in, the rest still bare linen. */
+function tapestryView() {
+  const panels = CAMPAIGN.map((p, i) => {
+    const img = campaign.won[i] ? store.get<string>(`panel.${i}`, '') : '';
+    const src = img || weavePanel(p, null, 480, 300).toDataURL('image/jpeg', 0.8);
+    const w = campaign.won[i];
+    const cap = w ? `${p.name} &middot; ${Math.floor(w.time / 60)}:${Math.floor(w.time % 60).toString().padStart(2, '0')}` : `${p.name} &middot; not yet woven`;
+    return `<figure class="tp${w ? '' : ' bare'}"><img src="${src}" alt="${p.name}"><figcaption>${cap}</figcaption></figure>`;
+  }).join('');
+  const done = campaign.won.filter(Boolean).length;
+  menu.show({
+    heading: done >= CAMPAIGN.length ? 'The story of your war' : 'Your tapestry',
+    text: `${done} of 8 panels woven. Scroll along it.`,
+    html: `<div class="scroll">${panels}</div>`,
+    buttons: [{ label: 'Back to the title', onClick: () => title() }],
+  });
+  menu.root.querySelector('.panel')?.classList.add('wide');
 }
 
 /** After a won panel: pick one of three upgrades, then march on. */
