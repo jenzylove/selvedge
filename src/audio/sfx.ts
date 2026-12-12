@@ -336,6 +336,13 @@ class Sfx {
     this.file('sfx-creak', 0.6);
   }
 
+  /** Shears at a root thread: a warning bell that repeats. */
+  alarm(mine: boolean) {
+    if (!this.ok('alarm', 1.2)) return;
+    const t = this.ctx!.currentTime + 0.01;
+    for (let i = 0; i < 3; i++) this.bell(note(mine ? 1 : 4, 1), t + i * 0.18, 0.16, 0.7);
+  }
+
   ui() {
     if (!this.ok('ui', 0.04)) return;
     const t = this.ctx!.currentTime;

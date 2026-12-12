@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/sim/world';
 import type { PanelDef } from '../src/sim/panels';
-import { TICK } from '../src/sim/constants';
+import { ROOT_WARD, TICK } from '../src/sim/constants';
 
 const flat: PanelDef = {
   id: 'test', index: -1, name: 'Test', latin: 'TEST', general: 'weaver',
@@ -105,12 +105,18 @@ describe('cutting', () => {
     expect(w.soldiersOf(r.id).length).toBe(0);
   });
 
-  it('cutting a root thread near the spool wins', () => {
+  it('cutting a root thread near the spool wins, once the selvedges are bound', () => {
     const w = new World(flat);
     w.sides[1].thread = 120;
     const r = w.commitRoute(w.planRoute(1, 'wool', [{ x: 62.8, y: 18 }, { x: 40, y: 18 }], { smooth: false }))!;
     run(w, 10);
     w.sever(r, 2, { kind: 'enemy', side: 0, cutter: 'wool' });
+    expect(w.winner).toBe(-1);
+    w.sides[1].thread = 120;
+    const r2 = w.commitRoute(w.planRoute(1, 'wool', [{ x: 62.8, y: 18 }, { x: 40, y: 18 }], { smooth: false }))!;
+    w.time = ROOT_WARD;
+    run(w, 10);
+    w.sever(r2, 2, { kind: 'enemy', side: 0, cutter: 'wool' });
     expect(w.winner).toBe(0);
     expect(w.winReason).toBe('root');
   });
@@ -173,7 +179,9 @@ describe('crossings, fights and holdings', () => {
     w.commitRoute(w.planRoute(0, 'silk', [{ x: 1.2, y: 18 }, { x: 32, y: 18 }, { x: 32, y: 6 }], { smooth: false }));
     w.sides[0].thread = 120;
     w.commitRoute(w.planRoute(0, 'silk', [{ x: 1.2, y: 18 }, { x: 20, y: 25 }, { x: 32, y: 30 }], { smooth: false }));
-    run(w, 60);
+    run(w, 70);
+    expect(w.winner).toBe(-1); // the hold count waits until the selvedges are bound
+    run(w, ROOT_WARD - 70 + 46);
     expect(w.winner).toBe(0);
     expect(w.winReason).toBe('hold');
   });

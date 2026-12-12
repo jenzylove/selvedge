@@ -1,7 +1,7 @@
 import {
   BASE_INCOME, CAPTURE_SHARE, COLUMN_SPACING, CUT_REACH, DEFEND_RANGE, FIGHT_RANGE, FIGHT_TIME, GRID_H, GRID_W,
   GUARD_RESPAWN, GUARD_SALLY, GUARD_STRENGTH, GUARDS_PER_SPOOL, HOLD_TO_WIN, HOLDING_INCOME, HOLDING_RADIUS, KIND_STATS, KNOT_COST,
-  MARCH_SPACING, OVER_COST, ROOT_CUT_RANGE, SOLDIER_CAP_PER_SIDE, SPOOL_CAP, START_THREAD, T_BLOCK, T_DENSE, T_LOOSE,
+  MARCH_SPACING, OVER_COST, ROOT_CUT_RANGE, ROOT_WARD, ROOT_CUT_SLOW, UNRAVEL_REFUND, SOLDIER_CAP_PER_SIDE, SPOOL_CAP, START_THREAD, T_BLOCK, T_DENSE, T_LOOSE,
   UNDER_GAP, type Kind, type Side,
 } from './constants';
 import { chaikin, closestOnSeg, dist, dist2, pointAt, segIntersect, type Vec2 } from './geom';
@@ -96,8 +96,9 @@ export type SimEvent =
   | { type: 'knot'; side: Side; pos: Vec2 }
   | { type: 'cross'; side: Side; pos: Vec2 }
   | { type: 'holding'; index: number; owner: Side | -1 }
-  | { type: 'cutStart'; side: Side; pos: Vec2 }
-  | { type: 'win'; side: Side; reason: 'root' | 'hold' };
+  | { type: 'cutStart'; side: Side; pos: Vec2; root: boolean }
+  | { type: 'win'; side: Side; reason: 'root' | 'hold' }
+  | { type: 'ward' };
 
 export interface RoutePlan {
   valid: boolean;
@@ -464,7 +465,7 @@ export class World {
     const per = kindCost(line.kind, this.mods[line.side]);
     const owner = line.side;
 
-    if (enemy && line.rootSpool && c <= ROOT_CUT_RANGE && this.winner === -1) {
+    if (enemy && line.rootSpool && c <= ROOT_CUT_RANGE && this.winner === -1 && this.time >= ROOT_WARD) {
       this.winner = cause.side;
       this.winReason = 'root';
       this.events.push({ type: 'win', side: cause.side, reason: 'root' });
@@ -484,6 +485,8 @@ export class World {
     if (enemy) {
       const s = this.sides[cause.side];
       s.thread = Math.min(this.cap(cause.side), s.thread + looseLen * per * CAPTURE_SHARE);
+      // the loose thread partly winds home, so one bad cut hurts without ending the war
+      this.sides[owner].thread = Math.min(this.cap(owner), this.sides[owner].thread + looseLen * per * UNRAVEL_REFUND);
       this.sides[owner].stats.unravelled += looseLen;
       this.events.push({ type: 'snip', side: cause.side, pos: pointAt(line.pts, c), kind: cause.cutter, retreat: false });
     } else {
@@ -609,7 +612,9 @@ export class World {
 
   step(dt: number) {
     if (this.winner !== -1) return;
+    const before = this.time;
     this.time += dt;
+    if (before < ROOT_WARD && this.time >= ROOT_WARD) this.events.push({ type: 'ward' });
     this.economy(dt);
     this.march(dt);
     this.fights(dt);
@@ -828,10 +833,11 @@ export class World {
         line.cutTimer = 0;
         continue;
       }
-      if (line.cutTimer === 0) this.events.push({ type: 'cutStart', side: line.side, pos: cp });
+      const atRoot = tl.rootSpool && line.target.s <= ROOT_CUT_RANGE;
+      if (line.cutTimer === 0) this.events.push({ type: 'cutStart', side: line.side, pos: cp, root: atRoot });
       lead.cutting = true;
       line.cutTimer += dt * this.mods[line.side].cutSpeed;
-      if (line.cutTimer >= KIND_STATS[line.kind].cutTime) {
+      if (line.cutTimer >= KIND_STATS[line.kind].cutTime * (atRoot ? ROOT_CUT_SLOW : 1)) {
         const target = line.target;
         line.target = null;
         line.cutTimer = 0;
@@ -865,7 +871,7 @@ export class World {
     });
     for (const side of [0, 1] as Side[]) {
       if (this.holdings.every((h) => h.owner === side)) {
-        this.holdTimer[side] += dt;
+        if (this.time >= ROOT_WARD) this.holdTimer[side] += dt;
         if (this.holdTimer[side] >= HOLD_TO_WIN && this.winner === -1) {
           this.winner = side;
           this.winReason = 'hold';

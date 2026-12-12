@@ -46,6 +46,7 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .holdtimer.on { opacity: 1; }
 .holdtimer.s0 { color: var(--woad-hi); }
 .holdtimer.s1 { color: var(--madder-hi); }
+.holdtimer.ward { color: #e8d9b4; opacity: 0.75; }
 
 /* ---------- loom tray (thread choice) ---------- */
 .tray { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; }

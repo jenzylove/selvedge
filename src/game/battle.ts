@@ -369,6 +369,20 @@ export class Battle {
           this.fx.wave(e.pos, 1.6 + e.size * 0.15, 0.5, e.winner === -1 ? 0xfff0d0 : e.winner === ME ? 0x9cc8f0 : 0xf0a090);
           this.fx.dust(e.pos, e.size);
           break;
+        case 'cutStart':
+          if (e.root && !this.opts.demo) {
+            const theirs = e.side === FOE;
+            this.board.pulseSpool(theirs ? ME : FOE);
+            this.hud.toast(theirs ? 'They are cutting your root thread at the spool! Send soldiers home.' : 'Your shears are at their root thread. Hold on!', theirs ? FOE : ME);
+            sfx.alarm(theirs);
+          }
+          break;
+        case 'ward':
+          if (!this.opts.demo) {
+            this.hud.toast('The selvedges are bound: a root cut or a 45 second hold now wins.');
+            sfx.holding(-1, false);
+          }
+          break;
         case 'knot':
           this.fx.sparks(e.pos, 16);
           sfx.knot();

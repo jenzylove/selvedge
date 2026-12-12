@@ -42,9 +42,15 @@ export const UNDER_GAP = 0.4; // soldiers pinned under a crossing stop this far 
 export const HOLDING_RADIUS = 1.6;
 export const HOLD_TO_WIN = 45;
 export const ROOT_CUT_RANGE = 3;
+/** For this long the selvedges are still being bound: no battle can be won yet (root cuts only hurt, and the hold count waits). */
+export const ROOT_WARD = 75;
+/** A root thread is bound tight at the selvedge: cutting it there takes this many times longer. */
+export const ROOT_CUT_SLOW = 4;
+/** Share of an unravelled thread that winds back onto its own spool. */
+export const UNRAVEL_REFUND = 0.4;
 
 export const GUARDS_PER_SPOOL = 3;
-export const GUARD_RESPAWN = 18;
+export const GUARD_RESPAWN = 15;
 export const GUARD_STRENGTH = 3;
 
 export const TICK = 1 / 30;

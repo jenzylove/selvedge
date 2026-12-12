@@ -1,4 +1,4 @@
-import { HOLD_TO_WIN, KIND_STATS, type Kind, type Side } from '../sim/constants';
+import { HOLD_TO_WIN, ROOT_WARD, KIND_STATS, type Kind, type Side } from '../sim/constants';
 import type { World } from '../sim/world';
 import { SIDE_COLORS } from '../render/palette';
 
@@ -130,6 +130,9 @@ export class Hud {
       const left = Math.max(0, HOLD_TO_WIN - w.holdTimer[s]);
       this.holdTimer.className = `holdtimer on s${s}`;
       this.holdTimer.textContent = `${s === me ? 'You hold' : 'They hold'} all three · ${Math.ceil(left)}s`;
+    } else if (w.time < ROOT_WARD) {
+      this.holdTimer.className = 'holdtimer on ward';
+      this.holdTimer.textContent = `The opening · no win for ${Math.ceil(ROOT_WARD - w.time)}s`;
     } else this.holdTimer.className = 'holdtimer';
     const thread = w.sides[me].thread;
     for (const k of ['wool', 'silk', 'gold'] as Kind[]) this.cards.get(k)!.classList.toggle('dim', thread < KIND_STATS[k].cost * 3);

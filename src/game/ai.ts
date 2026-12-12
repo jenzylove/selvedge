@@ -1,4 +1,4 @@
-import { HOLDING_RADIUS, KIND_STATS, KNOT_COST, OVER_COST, ROOT_CUT_RANGE, SOLDIER_CAP_PER_SIDE, type Kind, type Side } from '../sim/constants';
+import { HOLDING_RADIUS, KIND_STATS, KNOT_COST, OVER_COST, ROOT_CUT_RANGE, ROOT_WARD, SOLDIER_CAP_PER_SIDE, type Kind, type Side } from '../sim/constants';
 import { dist, type Vec2 } from '../sim/geom';
 import type { GeneralId } from '../sim/panels';
 import { Rng } from '../sim/rng';
@@ -277,7 +277,7 @@ export class General {
       const carried = w.soldiersOf(l.id).length;
       for (const cand of this.snipPoints(l)) {
         const pt = cand.pt;
-        const root = cand.root;
+        const root = cand.root && w.time >= ROOT_WARD - 8;
         if (w.nodeHidden(l, cand.s)) continue; // can't cut what it can't see
         if (root && (this.since('root') < 14 || w.time < [150, 100, 60][this.level])) continue;
         const downstream = root ? carried : w.soldiersOf(l.id).filter((q) => q.s > cand.s).length;
