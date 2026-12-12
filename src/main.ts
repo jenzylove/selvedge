@@ -330,10 +330,28 @@ window.addEventListener('keydown', (e) => {
 
 let last = performance.now();
 let t = 0;
+// keep the battle smooth on slower laptops: step the detail down if frames run slow
+const perf = { time: 0, frames: 0 };
+function watchFrames(raw: number) {
+  if (document.hidden || raw > 0.25) return;
+  perf.time += raw;
+  perf.frames++;
+  if (perf.time < 4) return;
+  const fps = perf.frames / perf.time;
+  perf.time = 0;
+  perf.frames = 0;
+  if (t < 8 || fps >= 44 || quality === 'low') return;
+  quality = quality === 'high' ? 'medium' : 'low';
+  stage.setQuality(quality);
+  store.set('quality', quality);
+  if (battle && !battle.opts.demo) hud.toast(`Detail set to ${quality} to keep the battle smooth.`);
+}
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const raw = (now - last) / 1000;
+  const dt = Math.min(0.05, raw);
   last = now;
   t += dt;
+  watchFrames(raw);
   if (stage.intro < 1 && battle?.opts.demo) stage.intro = Math.min(1, stage.intro + dt * 0.18);
   battle?.update(dt);
   stage.render(dt, t);
