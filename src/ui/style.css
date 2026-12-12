@@ -138,3 +138,10 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .scroll .tp img { display: block; height: min(46vh, 330px); box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
 .scroll .tp.bare img { opacity: 0.55; filter: grayscale(0.4); }
 .scroll figcaption { font-family: var(--fell); font-size: 17px; color: #f0d488; text-align: center; padding-top: 8px; }
+
+.say { position: absolute; top: 74px; right: 22px; max-width: 340px; padding: 10px 16px 12px; background: linear-gradient(180deg, rgba(232,214,176,0.96), rgba(214,190,146,0.96)); color: #3a2414; border-radius: 3px; border-top: 3px solid var(--madder-hi); box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; transform: translateY(-10px); transition: opacity 0.35s, transform 0.35s; pointer-events: none; }
+.say.on { opacity: 1; transform: none; }
+.say .who { font-family: var(--fell); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: #8a2a1c; }
+.say .line { font-family: var(--fell); font-size: 19px; line-height: 1.25; margin-top: 3px; font-style: italic; }
+.mute { position: absolute; right: 18px; bottom: 16px; z-index: 30; background: rgba(20,14,10,0.6); color: var(--parch, #f0e2c0); border: 1px solid rgba(240,226,192,0.3); border-radius: 50%; width: 34px; height: 34px; font-size: 15px; cursor: pointer; }
+.mute:hover { background: rgba(60,40,24,0.8); }

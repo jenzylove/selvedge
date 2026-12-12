@@ -11,6 +11,8 @@ import { ThreadLayer } from '../render/threads';
 import type { Hud, Tool } from '../ui/hud';
 import { General } from './ai';
 import { Lesson } from './lesson';
+import { sfx } from '../audio/sfx';
+import { TAUNTS, tauntKey, type TauntEvent } from './taunts';
 
 export interface BattleResult {
   won: boolean;
@@ -65,6 +67,9 @@ export class Battle {
   pausesLeft = Infinity;
   lesson: Lesson | null = null;
   unravels: { side: Side; pts: Vec2[] }[] = [];
+  private tauntAt = -99;
+  private saidStart = false;
+  private saidHalf = [false, false];
 
   constructor(public stage: Stage, public hud: Hud, public opts: BattleOpts) {
     this.world = new World(opts.panel, opts.mods);
@@ -87,6 +92,8 @@ export class Battle {
     hud.show(!opts.demo);
     if (!opts.demo) this.bind();
     if (opts.lesson) this.lesson = new Lesson(this);
+    sfx.setQuiet(!!opts.demo);
+    sfx.tension = 0;
   }
 
   // ---------------------------------------------------------------- input
@@ -126,9 +133,24 @@ export class Battle {
       }
       this.pausesLeft--;
     }
+    if (next !== this.paused) sfx.creak(next);
     this.paused = next;
     this.stage.pausedTarget = next ? 1 : 0;
     this.hud.setPaused(next);
+    sfx.setPaused(next);
+  }
+
+  /** The rival speaks, now and then: on screen always, aloud when a recording exists. */
+  taunt(ev: TauntEvent, force = false) {
+    if (this.opts.demo || this.ended && !force) return;
+    if (this.lesson && this.lesson.step !== 'done') return;
+    if (!force && this.t - this.tauntAt < 14) return;
+    this.tauntAt = this.t;
+    const g = this.opts.panel.general;
+    const lines = TAUNTS[g][ev];
+    const i = Math.floor(Math.random() * lines.length);
+    this.hud.say(GENERAL_NAMES[g], lines[i]);
+    sfx.file(tauntKey(g, ev, i));
   }
 
   private key(e: KeyboardEvent) {
@@ -287,6 +309,20 @@ export class Battle {
     }
     if (!this.opts.demo) this.hoverTip();
     this.lesson?.update(dt);
+    if (!this.opts.demo && !this.ended) {
+      const ht = this.world.holdTimer;
+      sfx.tension += (Math.min(1, Math.max(ht[0], ht[1]) / 30) - sfx.tension) * Math.min(1, dt * 2);
+      if (!this.saidStart && this.t > 2.5 && (!this.lesson || this.lesson.step === 'done')) {
+        this.saidStart = true;
+        this.taunt('start');
+      }
+      for (const side of [ME, FOE] as Side[]) {
+        if (!this.saidHalf[side] && ht[side] > 22) {
+          this.saidHalf[side] = true;
+          this.taunt(side === FOE ? 'winning' : 'losing', true);
+        }
+      }
+    }
     const origin = !this.drawing && this.mouse.p && this.tool !== 'knot' && !this.inputLocked ? this.world.findOrigin(ME, this.mouse.p) : null;
     this.threads.showOrigin(this.drawing ? this.drawing.raw[0] && this.world.findOrigin(ME, this.drawing.raw[0])?.point || null : origin?.point ?? null, this.t);
     this.threads.showPlan(this.drawing?.plan ?? null, this.drawing?.raw ?? null, this.t);
@@ -308,11 +344,13 @@ export class Battle {
       switch (e.type) {
         case 'route':
           if (this.world.lines.get(e.lineId)?.parent.type === 'spool') this.board.pulseSpool(e.side);
+          if (e.side === ME) sfx.route(e.kind);
           break;
         case 'snip':
           if (!e.retreat) {
             this.fx.snip(e.pos, e.side, e.kind);
             this.stage.shake = Math.min(1, this.stage.shake + 0.35);
+            sfx.snip(e.kind, e.side === ME);
           } else this.fx.sparks(e.pos, 8, 0xfff0d0);
           break;
         case 'unravel': {
@@ -324,24 +362,32 @@ export class Battle {
         }
         case 'clash':
           this.fx.dust(e.pos, e.size);
+          sfx.clash(e.size * 0.5);
           break;
         case 'battle':
+          sfx.clash(e.size);
           this.fx.wave(e.pos, 1.6 + e.size * 0.15, 0.5, e.winner === -1 ? 0xfff0d0 : e.winner === ME ? 0x9cc8f0 : 0xf0a090);
           this.fx.dust(e.pos, e.size);
           break;
         case 'knot':
           this.fx.sparks(e.pos, 16);
+          sfx.knot();
           break;
         case 'cross':
           this.fx.sparks(e.pos, 14, 0xfff2c0, 0.4);
           this.fx.wave(e.pos, 1, 0.35, 0xffe6a0);
+          sfx.cross();
           break;
         case 'holding': {
           const h = this.world.holdings[e.index];
           this.fx.wave(h.pos, 2.6, 0.9, e.owner === -1 ? 0xfff0d0 : e.owner === ME ? 0x8ec0f0 : 0xf09080);
           this.fx.sparks(h.pos, 24);
+          sfx.holding(e.owner, e.owner === ME);
           if (e.owner === ME) this.hud.toast('A holding is yours: +1 thread a second.', ME);
-          else if (e.owner === FOE) this.hud.toast('They took a holding.', FOE);
+          else if (e.owner === FOE) {
+            this.hud.toast('They took a holding.', FOE);
+            this.taunt('holding');
+          }
           break;
         }
         case 'win':
@@ -356,6 +402,8 @@ export class Battle {
       const n = unravelled[side];
       if (n <= 0 || this.opts.demo) continue;
       if (n >= 6) this.slowT = 0.7;
+      sfx.unravel(n, side === ME);
+      if (n >= 6) this.taunt(side === ME ? 'cutYou' : 'cutThem');
       this.hud.toast(side === ME ? `Your line was cut: ${n} soldiers unravelled.` : `Snip! ${n} of theirs unravelled.`, side === ME ? FOE : ME);
     }
     unravelled = [0, 0];
@@ -370,6 +418,10 @@ export class Battle {
     if (this.ended) return;
     this.ended = true;
     this.endTimer = 3.8;
+    sfx.tension = 0;
+    if (won) sfx.win();
+    else sfx.lose();
+    this.taunt(won ? 'losing' : 'winning', true);
     this.slowT = 0.7;
     this.togglePauseOff();
     this.hud.banner(won ? 'Victory' : 'Defeat', reason === 'root' ? (won ? 'You cut their root thread.' : 'They cut your root thread.') : won ? 'You held all three for 45 seconds.' : 'They held all three for 45 seconds.');

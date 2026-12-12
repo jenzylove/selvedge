@@ -14,6 +14,7 @@ import { defaultMods } from './sim/world';
 import { Rng } from './sim/rng';
 import { panelDataUrl, recordOf, weavePanel } from './ui/tapestry';
 import { canWeave, falWeave } from './game/weave';
+import { sfx } from './audio/sfx';
 
 const app = document.getElementById('app')!;
 const stage = new Stage(app);
@@ -56,6 +57,7 @@ const freshCampaign = (): CampaignState => ({ index: 0, upgrades: [], won: [] })
 let campaign: CampaignState = { ...freshCampaign(), ...store.get<Partial<CampaignState>>('campaign', {}) };
 
 let battle: Battle | null = null;
+let current = { inCampaign: false, daily: 0 };
 let demoCount = 0;
 
 function swapTo(make: () => void) {
@@ -160,6 +162,7 @@ function startCampaign() {
 
 function startBattle(panel: PanelDef, inCampaign: boolean, daily = 0) {
   menu.hide();
+  current = { inCampaign, daily };
   swapTo(() => {
     stage.intro = 1;
     stage.resetView();
@@ -282,13 +285,41 @@ function pauseMenu() {
     text: 'The battle waits.',
     buttons: [
       { label: 'Back to the battle', onClick: () => (menu.hide(), b.togglePause(false)) },
-      { label: 'Start this panel again', onClick: () => startBattle(b.opts.panel, false) },
+      { label: 'Start this panel again', onClick: () => startBattle(b.opts.panel, current.inCampaign, current.daily) },
       { label: 'Leave the battle', onClick: () => (menu.hide(), b.quit()) },
     ],
   });
 }
 
+// sound wakes on the first touch of a key or the mouse (browsers require a gesture)
+const wake = () => {
+  sfx.unlock();
+  sfx.startScore();
+};
+window.addEventListener('pointerdown', wake, { capture: true });
+window.addEventListener('keydown', wake, { capture: true });
+document.addEventListener('click', (e) => {
+  if ((e.target as Element | null)?.closest?.('button')) sfx.ui();
+});
+const muteBtn = document.createElement('button');
+muteBtn.className = 'mute';
+const showMute = () => {
+  muteBtn.textContent = sfx.muted ? '♪̸' : '♪';
+  muteBtn.title = sfx.muted ? 'Sound is off (M)' : 'Sound is on (M)';
+};
+showMute();
+muteBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sfx.toggleMute();
+  showMute();
+});
+document.body.append(muteBtn);
+
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'm' || e.key === 'M') {
+    sfx.toggleMute();
+    showMute();
+  }
   if (e.key === 'Escape') {
     if (menu.visible && battle && !battle.opts.demo) {
       menu.hide();

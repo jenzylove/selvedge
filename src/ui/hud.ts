@@ -30,6 +30,8 @@ export class Hud {
   private toastBox = el('div', 'toasts');
   private promptEl = el('div', 'prompt');
   private bannerEl = el('div', 'banner');
+  private sayEl = el('div', 'say');
+  private sayTimer = 0;
   private pausedEl = el('div', 'paused', 'PAUSED &middot; PLANNING');
   private helpEl = el('div', 'help');
   onTool?: (t: Tool) => void;
@@ -91,7 +93,7 @@ export class Hud {
     tray.append(pause);
 
     this.helpEl.innerHTML = '<b>Drag</b> from your spool to march &middot; <b>Right click</b> your line to retreat<br><b>Click</b> a glowing crossing to go over &middot; <b>Scroll</b> to zoom, <b>right drag</b> to pan';
-    this.root.append(top, tray, this.tipEl, this.toastBox, this.promptEl, this.bannerEl, this.pausedEl, this.helpEl);
+    this.root.append(top, tray, this.tipEl, this.toastBox, this.promptEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl);
     host.append(this.root);
   }
 
@@ -151,6 +153,21 @@ export class Hud {
     this.toastBox.prepend(t);
     while (this.toastBox.children.length > 5) this.toastBox.lastElementChild!.remove();
     setTimeout(() => t.remove(), 4100);
+  }
+
+  /** A line spoken by the rival general, shown as a hanging scroll under their name. */
+  say(who: string, text: string) {
+    this.sayEl.innerHTML = '';
+    const name = el('div', 'who');
+    name.textContent = who;
+    const line = el('div', 'line');
+    line.textContent = `“${text}”`;
+    this.sayEl.append(name, line);
+    this.sayEl.classList.remove('on');
+    void this.sayEl.offsetWidth;
+    this.sayEl.classList.add('on');
+    clearTimeout(this.sayTimer as unknown as ReturnType<typeof setTimeout>);
+    this.sayTimer = +setTimeout(() => this.sayEl.classList.remove('on'), 4200 + text.length * 30);
   }
 
   prompt(text: string | null, sub = '') {
