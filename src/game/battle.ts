@@ -43,6 +43,7 @@ const FOE: Side = 1;
 export class Battle {
   world: World;
   general: General;
+  /** debug only: a general playing your side, for screenshots */
   ally: General | null = null;
   board: Board;
   threads = new ThreadLayer();
@@ -283,6 +284,25 @@ export class Battle {
     this.hud.tip(x, y, null);
   }
 
+  /** For the opening seconds (and while planning), name the spools and holdings on the cloth. */
+  private pinTags() {
+    const w = this.world;
+    const show = !this.opts.demo && !this.ended && (w.time < 24 || this.paused);
+    if (!show) return this.hud.tags(null);
+    const list: { x: number; y: number; text: string; cls: string }[] = [];
+    const rival = GENERAL_NAMES[this.opts.panel.general];
+    ([ME, FOE] as Side[]).forEach((side) => {
+      const p = this.stage.project(w.spool(side), 0);
+      list.push({ x: p.x, y: p.y + 34, text: side === ME ? 'Your spool' : `${rival}’s spool`, cls: side === ME ? 'me' : 'foe' });
+    });
+    w.holdings.forEach((h) => {
+      const p = this.stage.project(h.pos, 0);
+      const owner = h.owner === -1 ? 'Holding' : h.owner === ME ? 'Your holding' : 'Their holding';
+      list.push({ x: p.x, y: p.y + 30, text: owner, cls: 'gold' });
+    });
+    this.hud.tags(list);
+  }
+
   update(dt: number) {
     this.t += dt;
     if (this.slowT > 0) {
@@ -333,6 +353,7 @@ export class Battle {
     this.board.update(this.world, dt, this.t);
     this.fx.update(this.paused ? 0 : dt * this.timeScale);
     this.hud.update(this.world, ME);
+    this.pinTags();
   }
 
   private handleEvents() {
@@ -376,6 +397,9 @@ export class Battle {
             this.hud.toast(theirs ? 'They are cutting your root thread at the spool! Send soldiers home.' : 'Your shears are at their root thread. Hold on!', theirs ? FOE : ME);
             sfx.alarm(theirs);
           }
+          break;
+        case 'late':
+          if (!this.opts.demo) this.hud.toast('The battle drags on: now two of three holdings, held for 45 seconds, wins, and the bigger force takes a shared holding.');
           break;
         case 'ward':
           if (!this.opts.demo) {
@@ -467,6 +491,7 @@ export class Battle {
     for (const g of [this.board.group, this.threads.group, this.soldiers.group, this.fx.group]) this.stage.scene.remove(g);
     this.board.dispose();
     this.hud.tip(0, 0, null);
+    this.hud.tags(null);
     this.hud.setPaused(false);
     this.stage.pausedTarget = 0;
   }

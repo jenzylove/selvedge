@@ -1,7 +1,7 @@
 import {
   BASE_INCOME, CAPTURE_SHARE, COLUMN_SPACING, CUT_REACH, DEFEND_RANGE, FIGHT_RANGE, FIGHT_TIME, GRID_H, GRID_W,
   GUARD_RESPAWN, GUARD_SALLY, GUARD_STRENGTH, GUARDS_PER_SPOOL, HOLD_TO_WIN, HOLDING_INCOME, HOLDING_RADIUS, KIND_STATS, KNOT_COST,
-  MARCH_SPACING, OVER_COST, ROOT_CUT_RANGE, ROOT_WARD, ROOT_CUT_SLOW, UNRAVEL_REFUND, SOLDIER_CAP_PER_SIDE, SPOOL_CAP, START_THREAD, T_BLOCK, T_DENSE, T_LOOSE,
+  LATE_HOLD, MARCH_SPACING, OVER_COST, ROOT_CUT_RANGE, ROOT_WARD, ROOT_CUT_SLOW, UNRAVEL_REFUND, SOLDIER_CAP_PER_SIDE, SPOOL_CAP, START_THREAD, T_BLOCK, T_DENSE, T_LOOSE,
   UNDER_GAP, type Kind, type Side,
 } from './constants';
 import { chaikin, closestOnSeg, dist, dist2, pointAt, segIntersect, type Vec2 } from './geom';
@@ -98,7 +98,8 @@ export type SimEvent =
   | { type: 'holding'; index: number; owner: Side | -1 }
   | { type: 'cutStart'; side: Side; pos: Vec2; root: boolean }
   | { type: 'win'; side: Side; reason: 'root' | 'hold' }
-  | { type: 'ward' };
+  | { type: 'ward' }
+  | { type: 'late' };
 
 export interface RoutePlan {
   valid: boolean;
@@ -615,6 +616,7 @@ export class World {
     const before = this.time;
     this.time += dt;
     if (before < ROOT_WARD && this.time >= ROOT_WARD) this.events.push({ type: 'ward' });
+    if (before < LATE_HOLD && this.time >= LATE_HOLD) this.events.push({ type: 'late' });
     this.economy(dt);
     this.march(dt);
     this.fights(dt);
@@ -862,6 +864,13 @@ export class World {
           }
         }
       }
+      if (present[0] && present[1] && this.time >= LATE_HOLD) {
+        // A long stand-off: the side with clearly more soldiers on the holding takes it.
+        const n = [0, 0];
+        for (const s of this.soldiers) if (s.alive && s.lineId >= 0 && dist2(s, h.pos) <= r2 * 4) n[s.side]++;
+        if (n[0] >= 2 * n[1] + 1) present[1] = false;
+        else if (n[1] >= 2 * n[0] + 1) present[0] = false;
+      }
       const owner: -1 | Side = present[0] && !present[1] ? 0 : present[1] && !present[0] ? 1 : -1;
       h.contested = present[0] && present[1];
       if (owner !== h.owner) {
@@ -869,8 +878,10 @@ export class World {
         this.events.push({ type: 'holding', index: idx, owner });
       }
     });
+    const held = (side: Side) => this.holdings.filter((h) => h.owner === side && !h.contested).length;
     for (const side of [0, 1] as Side[]) {
-      if (this.holdings.every((h) => h.owner === side)) {
+      const late = this.time >= LATE_HOLD && held(side) >= 2 && held(side) > held((1 - side) as Side);
+      if (this.holdings.every((h) => h.owner === side) || late) {
         if (this.time >= ROOT_WARD) this.holdTimer[side] += dt;
         if (this.holdTimer[side] >= HOLD_TO_WIN && this.winner === -1) {
           this.winner = side;

@@ -44,6 +44,8 @@ export const HOLD_TO_WIN = 45;
 export const ROOT_CUT_RANGE = 3;
 /** For this long the selvedges are still being bound: no battle can be won yet (root cuts only hurt, and the hold count waits). */
 export const ROOT_WARD = 75;
+/** After this long, holding two of the three (and more than the rival) is enough to start the 45 second count. */
+export const LATE_HOLD = 240;
 /** A root thread is bound tight at the selvedge: cutting it there takes this many times longer. */
 export const ROOT_CUT_SLOW = 4;
 /** Share of an unravelled thread that winds back onto its own spool. */

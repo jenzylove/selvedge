@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/sim/world';
 import type { PanelDef } from '../src/sim/panels';
-import { ROOT_WARD, TICK } from '../src/sim/constants';
+import { LATE_HOLD, ROOT_WARD, TICK } from '../src/sim/constants';
 
 const flat: PanelDef = {
   id: 'test', index: -1, name: 'Test', latin: 'TEST', general: 'weaver',
@@ -182,6 +182,20 @@ describe('crossings, fights and holdings', () => {
     run(w, 70);
     expect(w.winner).toBe(-1); // the hold count waits until the selvedges are bound
     run(w, ROOT_WARD - 70 + 46);
+    expect(w.winner).toBe(0);
+    expect(w.winReason).toBe('hold');
+  });
+
+  it('after the long stand-off, two of three holdings held for 45 seconds wins', () => {
+    const w = new World(flat);
+    w.sides[0].thread = 120;
+    w.commitRoute(w.planRoute(0, 'silk', [{ x: 1.2, y: 18 }, { x: 32, y: 18 }, { x: 32, y: 6 }], { smooth: false }));
+    run(w, LATE_HOLD - 5);
+    expect(w.winner).toBe(-1); // two of three is not enough early on
+    expect(w.drainEvents().some((e) => e.type === 'late')).toBe(false);
+    run(w, 10);
+    expect(w.drainEvents().some((e) => e.type === 'late')).toBe(true);
+    run(w, 46);
     expect(w.winner).toBe(0);
     expect(w.winReason).toBe('hold');
   });

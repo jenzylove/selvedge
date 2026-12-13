@@ -1,4 +1,4 @@
-import { HOLD_TO_WIN, ROOT_WARD, KIND_STATS, type Kind, type Side } from '../sim/constants';
+import { HOLD_TO_WIN, LATE_HOLD, ROOT_WARD, KIND_STATS, type Kind, type Side } from '../sim/constants';
 import type { World } from '../sim/world';
 import { SIDE_COLORS } from '../render/palette';
 
@@ -34,6 +34,8 @@ export class Hud {
   private sayTimer = 0;
   private pausedEl = el('div', 'paused', 'PAUSED &middot; PLANNING');
   private helpEl = el('div', 'help');
+  private tagBox = el('div', 'tags');
+  private tagEls: HTMLElement[] = [];
   onTool?: (t: Tool) => void;
   onPause?: () => void;
 
@@ -93,7 +95,7 @@ export class Hud {
     tray.append(pause);
 
     this.helpEl.innerHTML = '<b>Drag</b> from your spool to march &middot; <b>Right click</b> your line to retreat<br><b>Click</b> a glowing crossing to go over &middot; <b>Scroll</b> to zoom, <b>right drag</b> to pan';
-    this.root.append(top, tray, this.tipEl, this.toastBox, this.promptEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl);
+    this.root.append(this.tagBox, top, tray, this.tipEl, this.toastBox, this.promptEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl);
     host.append(this.root);
   }
 
@@ -129,14 +131,36 @@ export class Hud {
     if (s !== null) {
       const left = Math.max(0, HOLD_TO_WIN - w.holdTimer[s]);
       this.holdTimer.className = `holdtimer on s${s}`;
-      this.holdTimer.textContent = `${s === me ? 'You hold' : 'They hold'} all three · ${Math.ceil(left)}s`;
+      this.holdTimer.textContent = `${s === me ? 'You hold' : 'They hold'} ${w.holdingsOwned(s) === 3 ? 'all three' : 'two of three'} · ${Math.ceil(left)}s`;
     } else if (w.time < ROOT_WARD) {
       this.holdTimer.className = 'holdtimer on ward';
-      this.holdTimer.textContent = `The opening · no win for ${Math.ceil(ROOT_WARD - w.time)}s`;
-    } else this.holdTimer.className = 'holdtimer';
+      this.holdTimer.innerHTML = `Cut their spool's thread, or hold all three<small>The opening: no win for ${Math.ceil(ROOT_WARD - w.time)}s</small>`;
+    } else {
+      this.holdTimer.className = 'holdtimer on goal';
+      this.holdTimer.textContent = w.time >= LATE_HOLD ? 'Cut their spool’s thread, or hold two of three for 45s' : 'Cut their spool’s thread, or hold all three for 45s';
+    }
     const thread = w.sides[me].thread;
     for (const k of ['wool', 'silk', 'gold'] as Kind[]) this.cards.get(k)!.classList.toggle('dim', thread < KIND_STATS[k].cost * 3);
     this.cards.get('knot')!.classList.toggle('dim', thread < w.mods[me].knotCost);
+  }
+
+  /** Names pinned to things on the cloth (your spool, theirs, the holdings) for a new player. */
+  tags(list: { x: number; y: number; text: string; cls: string }[] | null) {
+    this.tagBox.classList.toggle('on', !!list && list.length > 0);
+    if (!list) return;
+    while (this.tagEls.length < list.length) {
+      const t = el('div', 'tag');
+      this.tagBox.append(t);
+      this.tagEls.push(t);
+    }
+    this.tagEls.forEach((t, i) => {
+      const d = list[i];
+      t.style.display = d ? '' : 'none';
+      if (!d) return;
+      if (t.textContent !== d.text) t.textContent = d.text;
+      t.className = `tag ${d.cls}`;
+      t.style.transform = `translate(${Math.round(d.x)}px, ${Math.round(d.y)}px) translate(-50%, 0)`;
+    });
   }
 
   tip(x: number, y: number, html: string | null, bad = false) {

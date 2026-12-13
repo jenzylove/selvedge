@@ -1,4 +1,4 @@
-import { HOLDING_RADIUS, KIND_STATS, KNOT_COST, OVER_COST, ROOT_CUT_RANGE, ROOT_WARD, SOLDIER_CAP_PER_SIDE, type Kind, type Side } from '../sim/constants';
+import { HOLDING_RADIUS, KIND_STATS, KNOT_COST, LATE_HOLD, OVER_COST, ROOT_CUT_RANGE, ROOT_WARD, SOLDIER_CAP_PER_SIDE, type Kind, type Side } from '../sim/constants';
 import { dist, type Vec2 } from '../sim/geom';
 import type { GeneralId } from '../sim/panels';
 import { Rng } from '../sim/rng';
@@ -262,7 +262,7 @@ export class General {
           if (!plan) continue;
           const def = this.defence(h.pos, HOLDING_RADIUS + 3);
           if (this.columnStrength(plan) + coming * 2 <= def) continue;
-          const value = (h.owner === foe ? 9 : 7) + (h.contested ? 4 : 0) + (owned === 2 ? 8 : 0) + (w.holdTimer[foe] > 0 ? 10 : 0);
+          const value = (h.owner === foe ? 9 : 7) + (h.contested ? 4 : 0) + (owned === 2 ? 8 : 0) + (owned === 1 && w.time >= LATE_HOLD - 20 ? 5 : 0) + (w.holdTimer[foe] > 0 ? 10 : 0);
           const kindBias = kind === P.kinds[0] ? 2 : 0;
           const push = full > 0.7 ? plan.soldiers * 1.2 : 0;
           acts.push({ kind: 'route', plan, score: value * P.holdW + kindBias + push + plan.soldiers * 0.6 - plan.cost * 0.06 - coming * 0.8 + noise(), why: 'march on a holding', key: `hold${hi}` });
