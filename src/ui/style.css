@@ -108,7 +108,7 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .stitch-title .st-fill { fill: url(#satin); opacity: 0; animation: stitchFill 1.4s ease-out 1.6s forwards; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.8)); }
 @keyframes stitchRun { from { stroke-dashoffset: 900; stroke-dasharray: 0 900; } 60% { stroke-dasharray: 7 5; } to { stroke-dashoffset: 0; stroke-dasharray: 7 5; } }
 @keyframes stitchFill { to { opacity: 1; } }
-.tagline { font-style: italic; font-size: 21px; opacity: 0; animation: stitchFill 1s ease-out 2.4s forwards; margin: 0 0 6px; }
+.tagline { font-style: italic; font-size: 21px; opacity: 0; animation: stitchFill 1s ease-out 2.4s forwards; margin: 0 0 6px; white-space: nowrap; text-shadow: 0 1px 6px rgba(0,0,0,0.8); }
 .menu .btns.late { opacity: 0; animation: stitchFill 0.8s ease-out 2.8s forwards; }
 .panelgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 4px; }
 .panelgrid .btn { min-width: 0; font-size: 16px; padding: 8px 8px; line-height: 1.15; }
