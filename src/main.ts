@@ -44,6 +44,7 @@ const store = {
   },
 };
 
+const DEBUG = new URLSearchParams(location.search).has('debug');
 let quality: Quality = store.get('quality', 'high');
 stage.setQuality(quality);
 let level: 0 | 1 | 2 = store.get('level', 1);
@@ -82,6 +83,7 @@ function startDemo() {
 }
 
 function title() {
+  if (DEBUG && new URLSearchParams(location.search).has('nodemo')) return;
   stage.intro = 0;
   if (!battle || !battle.opts.demo) swapTo(startDemo);
   const hasRun = campaign.index > 0;
@@ -340,7 +342,7 @@ function watchFrames(raw: number) {
   const fps = perf.frames / perf.time;
   perf.time = 0;
   perf.frames = 0;
-  if (t < 8 || fps >= 44 || quality === 'low') return;
+  if (t < 8 || fps >= 44 || quality === 'low' || DEBUG) return;
   quality = quality === 'high' ? 'medium' : 'low';
   stage.setQuality(quality);
   store.set('quality', quality);
@@ -359,3 +361,23 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 title();
+
+// ?debug: hooks for headless screenshots (step the battle without waiting on frames)
+if (DEBUG) {
+  (window as unknown as { __sel: unknown }).__sel = {
+    get battle() {
+      return battle;
+    },
+    stage,
+    ff(sec: number) {
+      for (let i = 0; i < sec * 30; i++) battle?.update(1 / 30);
+    },
+    start(i: number, campaign = false) {
+      if (campaign) startCampaign();
+      else startBattle(CAMPAIGN[i], false);
+    },
+    screen(x: number, y: number) {
+      return stage.project({ x, y });
+    },
+  };
+}

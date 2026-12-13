@@ -113,5 +113,7 @@ export function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
+  // paint on the CPU: a big GPU-backed 2D canvas can be dropped mid-paint on some machines, leaving the cloth blank
+  c.getContext('2d', { willReadFrequently: true });
   return c;
 }
