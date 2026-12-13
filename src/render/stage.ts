@@ -104,7 +104,7 @@ export class Stage {
     this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new BloomEffect({ intensity: 0.7, luminanceThreshold: 0.72, luminanceSmoothing: 0.25, mipmapBlur: true, radius: 0.7 });
-    this.tilt = new TiltShiftEffect({ offset: 0.0, rotation: 0, focusArea: 0.62, feather: 0.32, kernelSize: 3 });
+    this.tilt = new TiltShiftEffect({ offset: 0.0, rotation: 0, focusArea: 0.7, feather: 0.3, kernelSize: 3 });
     this.vignette = new VignetteEffect({ offset: 0.28, darkness: 0.62 });
     const bc = new BrightnessContrastEffect({ brightness: 0, contrast: 0 });
     const hs = new HueSaturationEffect({ saturation: 0, hue: 0 });

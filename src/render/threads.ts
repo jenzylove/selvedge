@@ -5,7 +5,7 @@ import type { RoutePlan, World } from '../sim/world';
 import { threadHex } from './palette';
 import { toWorld } from './stage';
 
-const THREAD_R = 0.11;
+const THREAD_R = 0.16;
 const BASE_Y = THREAD_R * 0.75;
 
 /** A standard material whose cylinders show twisted plies along their length. */
@@ -97,7 +97,7 @@ export class ThreadLayer {
     this.group.add(this.knots);
 
     // basting-stitch preview of the route you're drawing
-    const dash = new THREE.BoxGeometry(1, 0.05, 0.09);
+    const dash = new THREE.BoxGeometry(1, 0.05, 0.14);
     this.preview = new THREE.InstancedMesh(dash, new THREE.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, opacity: 0.95, depthWrite: false }), 800);
     this.preview.count = 0;
     this.preview.frustumCulled = false;
@@ -123,7 +123,7 @@ export class ThreadLayer {
     this.group.add(this.crossRings);
 
     // a golden basting line the tutorial uses to show where to draw
-    this.hint = new THREE.InstancedMesh(dash, new THREE.MeshBasicMaterial({ color: 0xffd77a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }), 300);
+    this.hint = new THREE.InstancedMesh(dash, new THREE.MeshBasicMaterial({ color: 0xe39a1c, transparent: true, opacity: 0.95, depthWrite: false }), 300);
     this.hint.count = 0;
     this.hint.frustumCulled = false;
     this.hint.renderOrder = 6;
@@ -323,15 +323,30 @@ export class ThreadLayer {
         return pts[pts.length - 1];
       };
       // reveal along the path in a loop, so it reads as 'drag this way'
-      const reveal = ((t * 0.6) % 1.4) * total;
-      for (let d = (t * 1.2) % 0.7; d < Math.min(total, reveal) && n < 299; d += 0.7) {
+      // the whole path stays drawn; the stitches crawl toward the end so it reads as 'drag this way'
+      const reveal = total;
+      for (let d = (t * 1.6) % 0.7; d < Math.min(total, reveal) && n < 299; d += 0.7) {
         const a = along(d);
         const b = along(Math.min(total, d + 0.4));
         const A = toWorld(a, 0.24);
         const B = toWorld(b, 0.24);
         const v = B.clone().sub(A);
-        this.tmpM.compose(A.add(B).multiplyScalar(0.5), this.tmpQ.setFromAxisAngle(this.up, Math.atan2(-v.z, v.x)), new THREE.Vector3(v.length(), 1.2, 1.6));
+        this.tmpM.compose(A.add(B).multiplyScalar(0.5), this.tmpQ.setFromAxisAngle(this.up, Math.atan2(-v.z, v.x)), new THREE.Vector3(v.length(), 1.2, 2.6));
         this.hint.setMatrixAt(n++, this.tmpM);
+      }
+      // a pulsing ring of stitches where the drag should end
+      const end = pts[pts.length - 1];
+      if (dist(end, pts[0]) > 2) {
+        const r = 0.9 + Math.sin(t * 5) * 0.15;
+        for (let k = 0; k < 14 && n < 299; k++) {
+          const a0 = (k / 14) * Math.PI * 2 + t * 0.8;
+          const a1 = a0 + (Math.PI * 2) / 14 * 0.55;
+          const A = toWorld({ x: end.x + Math.cos(a0) * r, y: end.y + Math.sin(a0) * r }, 0.24);
+          const B = toWorld({ x: end.x + Math.cos(a1) * r, y: end.y + Math.sin(a1) * r }, 0.24);
+          const v = B.clone().sub(A);
+          this.tmpM.compose(A.add(B).multiplyScalar(0.5), this.tmpQ.setFromAxisAngle(this.up, Math.atan2(-v.z, v.x)), new THREE.Vector3(v.length(), 1.2, 2.6));
+          this.hint.setMatrixAt(n++, this.tmpM);
+        }
       }
     }
     this.hint.count = n;

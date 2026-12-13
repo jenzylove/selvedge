@@ -5,7 +5,7 @@ import { ATLAS_COLS, ATLAS_ROWS, FRAMES, KIND_ROW, soldierAtlas, softDot } from 
 import { toWorld } from './stage';
 
 const MAX = 420;
-const SIZE: Record<Kind, number> = { wool: 1.05, silk: 0.98, gold: 1.45 };
+const SIZE: Record<Kind, number> = { wool: 1.5, silk: 1.4, gold: 2.0 };
 
 interface Shown {
   id: number;
@@ -160,7 +160,9 @@ export class SoldierLayer {
       }
       const p = toWorld({ x: d.x, y: d.y }, 0.05 + bob);
       const yaw = Math.atan2(camPos.x - p.x, camPos.z - p.z);
-      this.e.set(-0.12, yaw, 0);
+      // lean the card back toward the lens: the camera looks almost straight down, so an upright card reads as a sliver
+      const elev = Math.atan2(camPos.y - p.y, Math.hypot(camPos.x - p.x, camPos.z - p.z));
+      this.e.set(-(Math.PI / 2 - elev) * 0.82, yaw, 0);
       this.q.setFromEuler(this.e);
       const grow = d.dying > 0 ? 1 + d.dying * 0.2 : 1;
       this.sc.set(size * grow, size, 1);

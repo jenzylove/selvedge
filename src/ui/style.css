@@ -42,11 +42,12 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .pip.o1 { box-shadow: 0 0 0 3px var(--madder-hi), 0 0 14px rgba(226,120,106,0.6); }
 .pip.contested { animation: pulse 0.6s ease-in-out infinite alternate; }
 @keyframes pulse { to { transform: scale(1.12); } }
-.holdtimer { font-family: var(--fell); font-size: 15px; height: 18px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.3s; }
+.holdtimer { font-family: var(--fell); font-size: 15px; min-height: 18px; line-height: 1.25; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.3s; }
 .holdtimer.on { opacity: 1; }
 .holdtimer.s0 { color: var(--woad-hi); }
 .holdtimer.s1 { color: var(--madder-hi); }
-.holdtimer.ward { color: #e8d9b4; opacity: 0.75; }
+.holdtimer.ward { color: #f0e2bd; }
+.holdtimer.goal { color: #e8d9b4; opacity: 0.6; }
 
 /* ---------- loom tray (thread choice) ---------- */
 .tray { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; }
@@ -83,7 +84,7 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .banner .sub { font-size: 22px; font-style: italic; opacity: 0.9; text-shadow: 0 2px 10px #000; }
 .paused { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); font-family: var(--fell); font-size: 20px; letter-spacing: 0.3em; color: var(--gold-hi); opacity: 0; transition: opacity 0.25s; text-shadow: 0 2px 10px #000; }
 .paused.on { opacity: 1; }
-.help { position: absolute; right: 18px; bottom: 18px; font-size: 14px; opacity: 0.6; text-align: right; line-height: 1.45; }
+.help { position: absolute; right: 64px; bottom: 18px; font-size: 14px; opacity: 0.6; text-align: right; line-height: 1.45; }
 .help b { font-family: var(--fell); font-weight: normal; color: var(--gold-hi); }
 
 /* ---------- menus ---------- */
@@ -146,3 +147,14 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .say .line { font-family: var(--fell); font-size: 19px; line-height: 1.25; margin-top: 3px; font-style: italic; }
 .mute { position: absolute; right: 18px; bottom: 16px; z-index: 30; background: rgba(20,14,10,0.6); color: var(--parch, #f0e2c0); border: 1px solid rgba(240,226,192,0.3); border-radius: 50%; width: 34px; height: 34px; font-size: 15px; cursor: pointer; }
 .mute:hover { background: rgba(60,40,24,0.8); }
+
+/* names on the cloth for the first moments of a battle */
+.tags { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.8s; }
+.tags.on { opacity: 1; }
+.tag { position: absolute; left: 0; top: 0; padding: 3px 11px 4px; border-radius: 3px; font-family: var(--fell); font-size: 17px; white-space: nowrap; color: #f4e7c8; background: rgba(20,14,9,0.78); box-shadow: 0 3px 12px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(217,173,74,0.35); }
+.tag::before { content: ''; position: absolute; left: 50%; top: -6px; margin-left: -6px; border: 6px solid transparent; border-top: 0; border-bottom-color: rgba(20,14,9,0.78); }
+.tag.me { color: #cfe2fa; box-shadow: 0 3px 12px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(95,159,208,0.7); }
+.tag.foe { color: #f6c9c2; box-shadow: 0 3px 12px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(210,86,74,0.7); }
+.tag.gold { color: #f3d98e; font-size: 15px; }
+.holdtimer small { display: block; font-size: 12.5px; opacity: 0.72; font-style: italic; letter-spacing: 0; }
+@media (max-width: 1560px) { .help { display: none; } }

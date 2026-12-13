@@ -372,6 +372,11 @@ if (DEBUG) {
     ff(sec: number) {
       for (let i = 0; i < sec * 30; i++) battle?.update(1 / 30);
     },
+    async autoplay(gen = 'cutter', level = 2) {
+      const { General } = await import('./game/ai');
+      if (battle) battle.ally = new General(battle.world, 0, gen as never, level, 4242);
+    },
+    tapestry: () => tapestryView(),
     start(i: number, campaign = false) {
       if (campaign) startCampaign();
       else startBattle(CAMPAIGN[i], false);

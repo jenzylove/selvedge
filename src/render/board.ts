@@ -79,10 +79,11 @@ export class Board {
     const spoolWood = woodTexture(512, 128, '#8a5a30');
     const endMat = new THREE.MeshStandardMaterial({ map: spoolWood, roughness: 0.5, color: 0xd0a070 });
     panel.spools.forEach((sp, side) => {
+      // the spool lies on its side so the wound wool, not the end cap, faces the lamp and the player
       const g = new THREE.Group();
+      const inner = new THREE.Group();
       const bottom = new THREE.Mesh(endGeo, endMat);
       const topEnd = new THREE.Mesh(endGeo, endMat);
-      topEnd.position.y = 2.2;
       topEnd.rotation.x = Math.PI;
       topEnd.position.y = 2.55;
       const core = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 2.3, 20), endMat);
@@ -90,14 +91,20 @@ export class Board {
       const wt = woundTexture(SIDE_COLORS[side as Side].wool);
       wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
       wt.repeat.set(2, 3);
-      const wound = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 2.05, 40, 1, false), new THREE.MeshPhysicalMaterial({ map: wt, roughness: 0.7, sheen: 0.5, color: 0xffffff }));
+      const wound = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 2.05, 40, 1, false), new THREE.MeshPhysicalMaterial({ map: wt, roughness: 0.62, sheen: 0.6, sheenColor: new THREE.Color(0xffffff), color: 0xffffff }));
       wound.position.y = 1.28;
       for (const m of [bottom, topEnd, core, wound]) {
         m.castShadow = m.receiveShadow = true;
-        g.add(m);
+        inner.add(m);
       }
+      inner.position.y = -1.28;
+      const axle = new THREE.Group();
+      axle.add(inner);
+      axle.rotation.x = Math.PI / 2;
+      axle.position.y = 1.42;
+      g.add(axle);
       g.position.copy(toWorld(sp, 0));
-      g.scale.setScalar(0.9);
+      g.scale.setScalar(1.15);
       this.group.add(g);
       this.spools.push({ wound, group: g, pulse: 0 });
     });
@@ -135,7 +142,7 @@ export class Board {
       s.wound.scale.set(r, 1, r);
       s.wound.rotation.y += dt * (world.armySize(side as Side) > 0 ? 0.2 : 0.02);
       s.pulse = Math.max(0, s.pulse - dt * 2);
-      s.group.position.y = s.pulse * 0.25;
+      s.group.position.y = s.pulse * 0.3;
       const mat = s.wound.material as THREE.MeshPhysicalMaterial;
       mat.emissive.set(SIDE_TRIM[side as Side]).multiplyScalar(s.pulse * 0.6);
     });
