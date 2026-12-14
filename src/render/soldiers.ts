@@ -5,7 +5,8 @@ import { ATLAS_COLS, ATLAS_ROWS, FRAMES, KIND_ROW, soldierAtlas, softDot } from 
 import { toWorld } from './stage';
 
 const MAX = 420;
-const SIZE: Record<Kind, number> = { wool: 1.5, silk: 1.4, gold: 2.0 };
+// big enough to read as an army at the default zoom on a laptop
+const SIZE: Record<Kind, number> = { wool: 2.9, silk: 2.7, gold: 3.7 };
 
 interface Shown {
   id: number;
@@ -73,7 +74,10 @@ export class SoldierLayer {
           if (edge > 0.0) discard;
           #include <alphatest_fragment>
           if (edge > -0.08) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.86, 0.6), 0.8);
-          diffuseColor.rgb += vFx.y * vec3(0.55, 0.42, 0.3);`);
+          diffuseColor.rgb += vFx.y * vec3(0.55, 0.42, 0.3);`)
+        // embroidery reads as coloured thread, not as figures in shade: lift it a little off the lamp
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          totalEmissiveRadiance += diffuseColor.rgb * 0.38;`);
     };
     // the shadow pass needs the same cut-out, so cards cast stitched silhouettes
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: texture, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -173,7 +177,7 @@ export class SoldierLayer {
       const yaw = Math.atan2(camPos.x - p.x, camPos.z - p.z);
       // lean the card back toward the lens: the camera looks almost straight down, so an upright card reads as a sliver
       const elev = Math.atan2(camPos.y - p.y, Math.hypot(camPos.x - p.x, camPos.z - p.z));
-      this.e.set(-(Math.PI / 2 - elev) * 0.82, yaw, 0);
+      this.e.set(-(Math.PI / 2 - elev) * 0.95, yaw, 0);
       this.q.setFromEuler(this.e);
       const grow = d.dying > 0 ? 1 + d.dying * 0.2 : 1;
       this.sc.set(size * grow, size, 1);
