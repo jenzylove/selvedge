@@ -14,6 +14,7 @@
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/im-fell-english": "^5.3.1",
+    "@opengamehq/sdk": "^0.5.1",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0"
   },

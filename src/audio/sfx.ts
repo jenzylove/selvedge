@@ -31,6 +31,8 @@ class Sfx {
   private last = new Map<string, number>();
   private files: Record<string, string[]> | null = null;
   private fileCache = new Map<string, Promise<AudioBuffer | null>>();
+  /** silenced by the OpenGame page (its mute button, or before Play); separate from the player's own M */
+  hostSilent = false;
   muted = typeof localStorage !== 'undefined' && localStorage.getItem('selvedge.mute') === '1';
   private quiet = false;
   // score state
@@ -40,6 +42,14 @@ class Sfx {
   private melodyDeg = 4;
   tension = 0; // 0..1, raised while a hold timer runs
   private drone: { stop: () => void } | null = null;
+
+  setHostSilent(on: boolean) {
+    this.hostSilent = on;
+    if (!this.ctx) return;
+    this.master.gain.setTargetAtTime(this.muted || on ? 0 : 0.9, this.ctx.currentTime, 0.05);
+    if (on) void this.ctx.suspend();
+    else if (!this.muted) void this.ctx.resume();
+  }
 
   /** Must run inside a user gesture the first time. Safe to call again. */
   unlock() {
@@ -58,7 +68,7 @@ class Sfx {
   private build() {
     const c = this.ctx!;
     this.master = c.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.9;
+    this.master.gain.value = this.muted || this.hostSilent ? 0 : 0.9;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -16;
     comp.ratio.value = 4;
@@ -153,7 +163,7 @@ class Sfx {
   }
 
   private ok(name: string, gap: number) {
-    if (!this.ctx || this.muted || this.quiet) return false;
+    if (!this.ctx || this.muted || this.hostSilent || this.quiet) return false;
     const now = this.ctx.currentTime;
     if ((this.last.get(name) ?? -9) + gap > now) return false;
     this.last.set(name, now);
@@ -385,7 +395,7 @@ class Sfx {
     } catch {
       /* private mode */
     }
-    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.05);
+    if (this.ctx) this.master.gain.setTargetAtTime(this.muted || this.hostSilent ? 0 : 0.9, this.ctx.currentTime, 0.05);
     return this.muted;
   }
 
@@ -485,7 +495,7 @@ class Sfx {
 
   /** Plays a random recording for the key, if the manifest lists one. Returns whether it will play. */
   file(key: string, gain = 1): boolean {
-    if (!this.ctx || this.muted || this.quiet) return false;
+    if (!this.ctx || this.muted || this.hostSilent || this.quiet) return false;
     const list = this.files?.[key];
     if (!list?.length) return false;
     const name = list[Math.floor(Math.random() * list.length)];

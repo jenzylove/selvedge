@@ -12,6 +12,7 @@ import type { Hud, Tool } from '../ui/hud';
 import { General } from './ai';
 import { Lesson } from './lesson';
 import { Zips } from './zips';
+import { platform } from '../platform';
 import { sfx } from '../audio/sfx';
 import { TAUNTS, tauntKey, type TauntEvent } from './taunts';
 
@@ -56,6 +57,8 @@ export class Battle {
   private slowT = 0;
   private slowLen = 0.7;
   private zips = new Zips();
+  /** the most of theirs one of your snips unravelled, for the board */
+  private bestCut = 0;
   private counts: { el: HTMLElement; at: Vec2; wait: number; age: number }[] = [];
   private acc = 0;
   private t = 0;
@@ -416,6 +419,7 @@ export class Battle {
           this.threads.unravel(e.pts, e.side, e.kind, true, wave);
           if (this.unravels.length < 80) this.unravels.push({ side: e.side, pts: e.pts.map((p) => ({ ...p })) });
           unravelled[e.side] += e.lost;
+          if (e.by === ME && !this.opts.demo) platform.unlock('first_snip');
           cutAt[e.side] ??= { ...e.pts[0] };
           waveEnd[e.side] = Math.max(waveEnd[e.side], wave.delay + wave.runs);
           break;
@@ -475,6 +479,11 @@ export class Battle {
           break;
       }
     }
+    if (!this.opts.demo) {
+      // one snip and every branch it took with it
+      this.bestCut = Math.max(this.bestCut, unravelled[FOE]);
+      if (unravelled[FOE] >= 30) platform.unlock('thirty_in_one');
+    }
     for (const side of [0, 1] as Side[]) {
       const n = unravelled[side];
       if (n <= 0 || this.opts.demo) continue;
@@ -496,6 +505,11 @@ export class Battle {
   private endBattle(won: boolean, reason: 'root' | 'hold') {
     if (this.ended) return;
     this.ended = true;
+    if (!this.opts.demo) {
+      if (won) platform.unlock(reason === 'root' ? 'root_cut' : 'held_three');
+      platform.biggestUnravel(this.bestCut, this.opts.panel.name);
+      platform.track('battle_end', { result: won ? 'won' : 'lost', level: this.opts.panel.index + 1, duration_ms: Math.round(this.world.time * 1000) });
+    }
     this.endTimer = 3.8;
     sfx.tension = 0;
     if (won) sfx.win();

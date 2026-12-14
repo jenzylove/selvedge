@@ -1,0 +1,68 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Selvedge",
+  "tagline": "auto",
+  "description": "A war fought with embroidered armies tied to your spool by thread. Snip a rival's thread and everything beyond the cut unravels; knots stop the tear, crossings pin a line, and every battle you win is woven into your own tapestry.",
+  "genre": "auto",
+  "kind": "game",
+  "build": {
+    "command": "npm run build",
+    "output": "dist"
+  },
+  "controls": "auto",
+  "players": {
+    "mode": "single"
+  },
+  "leaderboards": [
+    {
+      "key": "unravel",
+      "label": "Biggest unravel",
+      "order": "desc",
+      "min": 1,
+      "max": 300,
+      "scoreLabel": "Soldiers",
+      "format": "integer"
+    },
+    {
+      "key": "campaign",
+      "label": "Fastest campaign",
+      "order": "asc",
+      "min": 120,
+      "max": 36000,
+      "scoreLabel": "Time",
+      "format": "duration_s"
+    }
+  ],
+  "achievements": [
+    {
+      "id": "first_snip",
+      "title": "First snip",
+      "description": "Cut a rival thread and watch it unravel."
+    },
+    {
+      "id": "thirty_in_one",
+      "title": "Thirty in one snip",
+      "description": "Unravel thirty soldiers with a single cut."
+    },
+    {
+      "id": "root_cut",
+      "title": "Cut at the root",
+      "description": "Win a battle by cutting the rival's root thread."
+    },
+    {
+      "id": "held_three",
+      "title": "Held all three",
+      "description": "Win a battle by holding all three holdings."
+    },
+    {
+      "id": "whole_tapestry",
+      "title": "The whole tapestry",
+      "description": "Weave all eight panels of the campaign."
+    },
+    {
+      "id": "daily_panel",
+      "title": "Today's cloth",
+      "description": "Win the daily panel."
+    }
+  ]
+}

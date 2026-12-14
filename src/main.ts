@@ -4,6 +4,8 @@ import '@fontsource/cormorant-garamond/latin-400.css';
 import '@fontsource/cormorant-garamond/latin-400-italic.css';
 import '@fontsource/cormorant-garamond/latin-600.css';
 import './ui/style.css';
+// the OpenGame handshake starts before the engine and the cloth are built
+import { platform } from './platform';
 import { Battle, type BattleResult } from './game/battle';
 import { Stage, type Quality } from './render/stage';
 import { CAMPAIGN, GENERAL_NAMES, dailyPanel, type PanelDef } from './sim/panels';
@@ -15,6 +17,8 @@ import { Rng } from './sim/rng';
 import { panelDataUrl, recordOf, weavePanel } from './ui/tapestry';
 import { canWeave, falWeave } from './game/weave';
 import { sfx } from './audio/sfx';
+platform.onHostMute((m) => sfx.setHostSilent(m));
+platform.onPause((p) => sfx.setHostSilent(p || platform.hostMuted));
 
 const app = document.getElementById('app')!;
 const stage = new Stage(app);
@@ -212,12 +216,18 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
     }
     campaign.index = Math.min(CAMPAIGN.length, campaign.index + 1);
     store.set('campaign', campaign);
+    if (campaign.index >= CAMPAIGN.length) {
+      platform.unlock('whole_tapestry');
+      const total = CAMPAIGN.reduce((a, _, i) => a + (campaign.won[i]?.time ?? 0), 0);
+      if (total > 0) platform.campaignTime(total);
+    }
   }
   let dailyLine = '';
   if (daily) {
     const best = store.get<{ day: number; time: number } | null>('daily', null);
     const prev = best && best.day === daily ? best.time : Infinity;
     if (r.won && r.time < prev) store.set('daily', { day: daily, time: r.time });
+    if (r.won) platform.unlock('daily_panel');
     const b = Math.min(prev, r.won ? r.time : Infinity);
     dailyLine = Number.isFinite(b) ? `<p class="kept">Your best today: ${Math.floor(b / 60)}:${Math.floor(b % 60).toString().padStart(2, '0')}. A new cloth comes at midnight UTC.</p>` : '';
   }
@@ -349,6 +359,12 @@ function watchFrames(raw: number) {
   if (battle && !battle.opts.demo) hud.toast(`Detail set to ${quality} to keep the battle smooth.`);
 }
 function frame(now: number) {
+  if (platform.paused) {
+    // the page has rested the game: no simulation, no timers, no backlog on resume
+    last = now;
+    requestAnimationFrame(frame);
+    return;
+  }
   const raw = (now - last) / 1000;
   const dt = Math.min(0.05, raw);
   last = now;
@@ -357,6 +373,7 @@ function frame(now: number) {
   if (stage.intro < 1 && battle?.opts.demo) stage.intro = Math.min(1, stage.intro + dt * 0.18);
   battle?.update(dt);
   stage.render(dt, t);
+  platform.ready();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
