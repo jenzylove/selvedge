@@ -4,6 +4,7 @@ import type { SimEvent } from '../sim/world';
 import type { Battle } from './battle';
 
 const ME: Side = 0;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 const FOE: Side = 1;
 
 type Step = 'arrive' | 'snip' | 'marching' | 'snipped' | 'pause' | 'route' | 'knot' | 'march' | 'cross' | 'hold' | 'done';
@@ -23,6 +24,7 @@ export class Lesson {
   private asked = false;
   private mine = -1;
   private savedPauses: number;
+  private crossAt: Vec2 | null = null;
   private onKey = (e: KeyboardEvent) => {
     if (e.key === 'Tab' && this.step !== 'done') {
       e.preventDefault();
@@ -61,7 +63,47 @@ export class Lesson {
     });
     line.laid = front;
     line.version++;
-    b.hud.prompt('The Weaver’s silk raiders are marching on your spool.', 'Tab skips the lesson');
+    b.hud.lesson = true;
+    b.hud.onSkip = () => this.finish();
+    b.hud.showSkip(true);
+    this.say('Their raiders are marching on your spool.');
+  }
+
+  private say(text: string) {
+    this.b.hud.coach(text);
+  }
+
+  /** Where on the cloth the current instruction points. */
+  private anchorPoint(): Vec2 | null {
+    const w = this.b.world;
+    const red = w.lines.get(this.red);
+    const nearestHolding = () => {
+      const sp = w.spool(ME);
+      return [...w.holdings].sort((a, b) => dist(a.pos, sp) - dist(b.pos, sp))[0]?.pos ?? null;
+    };
+    switch (this.step) {
+      case 'arrive': {
+        if (!red) return null;
+        const col = w.soldiersOf(this.red).filter((s) => s.alive && this.column.has(s.id));
+        return col.length ? { x: col[0].x, y: col[0].y } : null;
+      }
+      case 'snip':
+        return this.cutPt;
+      case 'marching':
+      case 'snipped':
+        return this.cutPt;
+      case 'route':
+      case 'hold':
+        return nearestHolding();
+      case 'knot': {
+        const l = w.lines.get(this.mine);
+        return l ? l.pts[Math.floor((l.pts.length - 1) / 2)] : null;
+      }
+      case 'cross':
+        return this.crossAt;
+      default:
+        return null;
+    }
   }
 
   private go(step: Step) {
@@ -76,28 +118,28 @@ export class Lesson {
       const l = w.lines.get(e.lineId);
       if (l?.target?.lineId === this.red) {
         this.go('marching');
-        this.b.hud.prompt('Your footmen march out, stitching thread behind them.');
+        this.say('Your footmen march, laying thread behind them.');
       }
     }
     if (e.type === 'unravel' && e.side === FOE && e.by === ME && this.step !== 'snipped' && ['arrive', 'snip', 'marching'].includes(this.step)) {
       w.mods[FOE].speedMul = 1;
       this.go('snipped');
-      this.b.hud.prompt('One cut ends everything beyond it.');
+      this.say('Cut! Everything beyond it unravels.');
     }
     if (this.step === 'route' && e.type === 'route' && e.side === ME) {
       this.mine = e.lineId;
       this.go('knot');
-      this.b.hud.prompt('Press K, then click halfway along your line to tie a knot.', 'A cut behind a knot only unravels up to it.');
+      this.say(TOUCH ? 'Tap <b>Knot</b>, then tap your line here.' : 'Press <b>K</b>, then click your line here.');
     }
     if (this.step === 'knot' && e.type === 'knot' && e.side === ME) {
       this.go('march');
       this.asked = this.b.paused;
-      this.b.hud.prompt(this.b.paused ? 'Press Space to march.' : 'Your line is knotted. Watch the crossing ahead.');
+      this.say(this.b.paused ? (TOUCH ? 'Tap <b>Play</b> to march.' : 'Press <b>Space</b> to march.') : 'Knotted. A cut behind it stops at the knot.');
     }
     if (this.step === 'cross' && e.type === 'cross' && e.side === ME) {
       this.b.togglePause(false);
       this.go('hold');
-      this.b.hud.prompt('Yours is on top now. Their raiders are stuck at the crossing.', 'Take the holding.');
+      this.say('Yours is on top. Now take the gold holding.');
     }
     if (this.step === 'hold' && e.type === 'holding' && e.owner === ME) this.finish();
   }
@@ -128,7 +170,7 @@ export class Lesson {
           const b2 = red.pts[Math.min(red.pts.length - 1, i + 1)];
           this.cutPt = { x: a.x + (b2.x - a.x) * (cs - i), y: a.y + (b2.y - a.y) * (cs - i) };
           this.go('snip');
-          this.b.hud.prompt('Drag from your spool to the red thread.', 'Cut it behind their column.');
+          this.say(TOUCH ? 'Drag from your spool to here to cut them off.' : 'Drag from your spool to here to cut them off.');
         }
         break;
       }
@@ -142,13 +184,13 @@ export class Lesson {
       case 'snipped':
         if (this.stepT > 3.2) {
           this.go('pause');
-          this.b.hud.prompt('Now protect your own. Press Space to pause and plan.');
+          this.say(TOUCH ? 'Tap <b>Pause</b> to stop time and plan.' : 'Press <b>Space</b> to stop time and plan.');
         }
         break;
       case 'pause':
         if (this.b.paused) {
           this.go('route');
-          this.b.hud.prompt('Drag from your spool to the gold holding.', 'Time is stopped. Plan as long as you like.');
+          this.say('Drag from your spool to this gold holding.');
         }
         break;
       case 'route': {
@@ -172,7 +214,7 @@ export class Lesson {
         if (this.b.paused) {
           if (this.stepT === 0 && !this.asked) {
             this.asked = true;
-            this.b.hud.prompt('Press Space to march.');
+            this.say(TOUCH ? 'Tap <b>Play</b> to march.' : 'Press <b>Space</b> to march.');
           }
         } else if (this.stepT > 1.4) this.sendCrossingLine();
         break;
@@ -183,6 +225,8 @@ export class Lesson {
         break;
     }
     th.showHint(hint, this.t);
+    const a = this.anchorPoint();
+    this.b.hud.anchor(a ? this.b.stage.project(a, 0) : null);
   }
 
   /** The Weaver answers: a silk line from the end of the cut thread, laid over yours. */
@@ -215,7 +259,8 @@ export class Lesson {
       mine.version++;
       this.b.togglePause(true);
       this.go('cross');
-      this.b.hud.prompt('Their silk runs over your wool, so your footmen will stop there.', 'Click the crossing. Over pins them.');
+      this.crossAt = { x: P.x, y: P.y };
+      this.say(TOUCH ? 'Their thread runs over yours. Tap the crossing to go on top.' : 'Their thread runs over yours. Click the crossing to go on top.');
       return;
     }
     this.skipToHold();
@@ -223,7 +268,7 @@ export class Lesson {
 
   private skipToHold() {
     this.go('hold');
-    this.b.hud.prompt('Take the gold holding.', 'Your line has to run through it.');
+    this.say('Run a line through the gold holding to take it.');
   }
 
   finish() {
@@ -235,7 +280,10 @@ export class Lesson {
     b.pausesLeft = this.savedPauses;
     if (b.paused) b.togglePause(false);
     b.threads.showHint(null, 0);
-    b.hud.prompt(null);
+    b.hud.coach(null);
+    b.hud.anchor(null);
+    b.hud.showSkip(false);
+    b.hud.lesson = false;
     b.hud.banner('The River Ford', 'Panel 1 of 8 &middot; the Weaver wakes');
     setTimeout(() => b.hud.banner(null), 3200);
     window.removeEventListener('keydown', this.onKey);
@@ -243,5 +291,9 @@ export class Lesson {
 
   dispose() {
     window.removeEventListener('keydown', this.onKey);
+    this.b.hud.coach(null);
+    this.b.hud.anchor(null);
+    this.b.hud.showSkip(false);
+    this.b.hud.lesson = false;
   }
 }
