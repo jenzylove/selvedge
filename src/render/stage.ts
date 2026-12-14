@@ -9,6 +9,9 @@ import { CLOTH_H, CLOTH_W, softDot, woodTexture } from './textures';
 
 export type Quality = 'high' | 'medium' | 'low';
 
+/** Touch-first or small screens, or ?lite in the address: lighter buffers that every GPU can draw into. */
+const LITE = new URLSearchParams(location.search).has('lite') || matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
+
 /** Sim (x, y) on the cloth -> three.js world position on the cloth surface. */
 export const toWorld = (p: Vec2, y = 0) => new THREE.Vector3(p.x - GRID_W / 2, y, p.y - GRID_H / 2);
 export const fromWorld = (v: THREE.Vector3): Vec2 => ({ x: v.x + GRID_W / 2, y: v.z + GRID_H / 2 });
@@ -40,10 +43,13 @@ export class Stage {
   private raycaster = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.1);
   maxAniso: number;
+  lite = false;
+  /** Tall screens turn the cloth so it runs from bottom (you) to top (them). */
+  portrait = false;
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, LITE ? 1.25 : 1.5));
     this.renderer.setSize(host.clientWidth, host.clientHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -101,7 +107,12 @@ export class Stage {
     this.scene.add(this.motes);
 
     // post-processing
-    this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
+    // Phones and some laptops can't render into multisampled half-float buffers: the screen then stays black.
+    // Use plain 8-bit buffers without multisampling wherever float colour buffers aren't supported, and on touch devices.
+    const ext = this.renderer.extensions;
+    const floatOk = this.renderer.capabilities.isWebGL2 && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
+    this.lite = LITE || !floatOk;
+    this.composer = new EffectComposer(this.renderer, this.lite ? { frameBufferType: THREE.UnsignedByteType, multisampling: 0 } : { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new BloomEffect({ intensity: 0.7, luminanceThreshold: 0.72, luminanceSmoothing: 0.25, mipmapBlur: true, radius: 0.7 });
     this.tilt = new TiltShiftEffect({ offset: 0.0, rotation: 0, focusArea: 0.7, feather: 0.3, kernelSize: 3 });
@@ -219,12 +230,17 @@ export class Stage {
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.portrait = w / h < 0.9;
+    this.yaw = this.portrait ? -Math.PI / 2 : 0;
+    // a tall, narrow screen needs a wider lens, or the camera backs off into the fog
+    this.camera.fov = w / h < 1.2 ? 30 + Math.min(24, (1.2 - w / h) * 40) : 30;
+    this.camera.updateProjectionMatrix();
   }
 
   setQuality(q: Quality) {
     this.quality = q;
     const dpr = window.devicePixelRatio;
-    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 1.5) : q === 'medium' ? Math.min(dpr, 1.1) : 0.85);
+    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, this.lite ? 1.25 : 1.5) : q === 'medium' ? Math.min(dpr, 1.1) : 0.85);
     this.tilt.blendMode.opacity.value = q === 'low' ? 0 : 1;
     this.lamp.shadow.mapSize.set(q === 'low' ? 1024 : 2048, q === 'low' ? 1024 : 2048);
     this.lamp.shadow.map?.dispose();
@@ -246,7 +262,9 @@ export class Stage {
     this.clampTarget();
   }
 
+  /** Pan in screen terms: dx to the right, dz down the screen. */
   pan(dx: number, dz: number) {
+    if (this.portrait) [dx, dz] = [-dz, dx];
     this.targetGoal.x += dx;
     this.targetGoal.z += dz;
     this.clampTarget();
@@ -272,12 +290,16 @@ export class Stage {
     // fit the whole frame at zoom 1
     const tilt = THREE.MathUtils.degToRad(24);
     const vfov = THREE.MathUtils.degToRad(this.camera.fov);
-    const needH = CLOTH_H + 7;
-    const needW = CLOTH_W + 7;
+    const needH = this.portrait ? CLOTH_W + 4 : CLOTH_H + 7;
+    const needW = this.portrait ? CLOTH_H + 2 : CLOTH_W + 7;
     const distH = needH / 2 / Math.tan(vfov / 2);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect);
     const distW = needW / 2 / Math.tan(hfov / 2);
     let dist = Math.max(distH, distW) * 1.02 * this.zoom;
+    // keep the fog behind the cloth however far the camera has to stand
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = Math.max(90, dist * 1.15);
+    fog.far = fog.near + 100;
     // title push-in
     dist *= 1 + (1 - this.intro) * 0.0;
     const introTilt = tilt + (1 - this.intro) * 0.32;
