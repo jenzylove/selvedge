@@ -52,4 +52,6 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: mode === 'artifact' ? { external: ['three', 'postprocessing'] } : {},
   },
   server: { host: true },
+  // tools/ holds the long incentive probe; it runs on its own with tools/vitest.probe.config.ts
+  test: { include: ['tests/**/*.test.ts'] },
 }));
