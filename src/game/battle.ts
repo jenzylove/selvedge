@@ -293,12 +293,13 @@ export class Battle {
     const rival = GENERAL_NAMES[this.opts.panel.general];
     ([ME, FOE] as Side[]).forEach((side) => {
       const p = this.stage.project(w.spool(side), 0);
-      list.push({ x: p.x, y: p.y + 34, text: side === ME ? 'Your spool' : `${rival}’s spool`, cls: side === ME ? 'me' : 'foe' });
+      list.push({ x: p.x, y: p.y + 30, text: side === ME ? 'Your spool' : `${rival}’s spool`, cls: side === ME ? 'me' : 'foe' });
     });
+    if (this.lesson && this.lesson.step !== 'done') return this.hud.tags(list);
     w.holdings.forEach((h) => {
       const p = this.stage.project(h.pos, 0);
       const owner = h.owner === -1 ? 'Holding' : h.owner === ME ? 'Your holding' : 'Their holding';
-      list.push({ x: p.x, y: p.y + 30, text: owner, cls: 'gold' });
+      list.push({ x: p.x, y: p.y + 26, text: owner, cls: 'gold' });
     });
     this.hud.tags(list);
   }
@@ -442,7 +443,7 @@ export class Battle {
       if (n >= 6) this.slowT = 0.7;
       sfx.unravel(n, side === ME);
       if (n >= 6) this.taunt(side === ME ? 'cutYou' : 'cutThem');
-      this.hud.toast(side === ME ? `Your line was cut: ${n} soldiers unravelled.` : `Snip! ${n} of theirs unravelled.`, side === ME ? FOE : ME);
+      this.hud.toast(side === ME ? `Your line was cut: ${n} soldier${n === 1 ? "" : "s"} unravelled.` : `Snip! ${n} of theirs unravelled.`, side === ME ? FOE : ME);
     }
     unravelled = [0, 0];
   }

@@ -22,10 +22,7 @@ export class Menu {
   show(opts: { title?: string; heading?: string; text?: string; html?: string; buttons?: MenuButton[]; rows?: MenuButton[][]; transparent?: boolean }) {
     const p = this.panel;
     p.innerHTML = '';
-    p.style.background = opts.transparent ? 'radial-gradient(ellipse closest-side, rgba(20,13,8,0.58), rgba(20,13,8,0.32) 58%, rgba(20,13,8,0) 100%)' : '';
-    p.style.padding = opts.transparent ? '50px 170px 70px' : '';
-    p.style.maxWidth = opts.transparent ? '1000px' : '';
-    p.style.boxShadow = opts.transparent ? 'none' : '';
+    p.classList.toggle('clear', !!opts.transparent);
     if (opts.title) p.insertAdjacentHTML('beforeend', `<h1>${opts.title}</h1>`);
     if (opts.heading) p.insertAdjacentHTML('beforeend', `<h2>${opts.heading}</h2>`);
     if (opts.text) p.insertAdjacentHTML('beforeend', `<p>${opts.text}</p>`);

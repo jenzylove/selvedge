@@ -11,24 +11,36 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') 
 
 export type Tool = Kind | 'knot';
 
-const KIND_TEXT: Record<Kind, { name: string; job: string }> = {
-  wool: { name: 'Wool', job: 'Footmen. Steady, strong, cheap.' },
-  silk: { name: 'Silk', job: 'Raiders. Fast; snip twice as quick.' },
-  gold: { name: 'Gold', job: 'Knights. Ride over, cut through knots.' },
+const KIND_TEXT: Record<Kind, { name: string; role: string; job: string }> = {
+  wool: { name: 'Wool', role: 'Footmen.', job: 'Steady, strong and cheap.' },
+  silk: { name: 'Silk', role: 'Raiders.', job: 'Fast, and they cut twice as quickly.' },
+  gold: { name: 'Gold', role: 'Knights.', job: 'They ride over other threads and cut through knots.' },
 };
+
+const SOLDIER_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.6" r="2.3"/><path d="M4 15V9.4C4 7.5 5.6 6.4 8 6.4s4 1.1 4 3V15z"/><path d="M13.2 1.5v13" stroke="currentColor" stroke-width="1.3"/></svg>';
+const KNOT_ICON = '<svg viewBox="0 0 20 12" aria-hidden="true"><path d="M1 6h6M13 6h6" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="10" cy="6" r="3.6"/></svg>';
+const PAUSE_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
 
 /** Everything on screen that isn't the cloth: the top bar, the thread tray, notes and banners. */
 export class Hud {
   root = el('div', 'hud');
   private thread: [HTMLElement, HTMLElement];
+  private army: [HTMLElement, HTMLElement];
   private stats: [HTMLElement, HTMLElement];
+  private pauseCard: HTMLElement;
+  private coachEl = el('div', 'coach');
+  private coachText = el('div', 'ct');
+  private coachAt: { x: number; y: number } | null = null;
+  private skipEl = el('button', 'skip clickable', 'Skip the lesson');
+  onSkip?: () => void;
+  /** While the lesson runs, the coach does the talking and the top bar keeps quiet. */
+  lesson = false;
   private rivalName: HTMLElement;
   private pips: HTMLElement[] = [];
   private holdTimer: HTMLElement;
   private cards = new Map<Tool, HTMLElement>();
   private tipEl = el('div', 'tip');
   private toastBox = el('div', 'toasts');
-  private promptEl = el('div', 'prompt');
   private bannerEl = el('div', 'banner');
   private sayEl = el('div', 'say');
   private sayTimer = 0;
@@ -41,12 +53,19 @@ export class Hud {
 
   constructor(host: HTMLElement) {
     const top = el('div', 'topbar');
-    const left = el('div', 'side left');
-    left.append(el('div', 'name', 'Woad <small>your host</small>'));
-    const lb = el('div', 'bar', '<i></i>');
-    left.append(lb);
-    const ls = el('div', 'stats');
-    left.append(ls);
+    const mk = (side: 'left' | 'right', name: string) => {
+      const box = el('div', `side ${side} clickable`);
+      const who = el('div', 'name', name);
+      const meter = el('div', 'meter');
+      const bar = el('div', 'bar', '<i></i>');
+      const army = el('div', 'army', `${SOLDIER_ICON}<b>0</b>`);
+      meter.append(bar, army);
+      const more = el('div', 'more');
+      box.append(who, meter, more);
+      return { box, who, bar: bar.firstElementChild as HTMLElement, army: army.querySelector('b') as HTMLElement, more };
+    };
+    const L = mk('left', 'You');
+    const R = mk('right', 'Rival');
     const mid = el('div', 'prizes');
     const pips = el('div', 'pips');
     for (let i = 0; i < 3; i++) {
@@ -56,23 +75,18 @@ export class Hud {
     }
     this.holdTimer = el('div', 'holdtimer');
     mid.append(pips, this.holdTimer);
-    const right = el('div', 'side right');
-    this.rivalName = el('div', 'name', 'Madder');
-    right.append(this.rivalName);
-    const rb = el('div', 'bar', '<i></i>');
-    right.append(rb);
-    const rs = el('div', 'stats');
-    right.append(rs);
-    top.append(left, mid, right);
-    this.thread = [lb.firstElementChild as HTMLElement, rb.firstElementChild as HTMLElement];
-    this.stats = [ls, rs];
+    top.append(L.box, mid, R.box);
+    this.rivalName = R.who;
+    this.thread = [L.bar, R.bar];
+    this.army = [L.army, R.army];
+    this.stats = [L.more, R.more];
 
     const tray = el('div', 'tray');
     (['wool', 'silk', 'gold'] as Kind[]).forEach((k, i) => {
       const c = el('div', 'card clickable');
       const col = SIDE_COLORS[0][k];
-      c.innerHTML = `<span class="key">${i + 1}</span><div class="t"><span class="sw" style="background:${col}"></span>${KIND_TEXT[k].name}</div>
-        <div class="d">${KIND_TEXT[k].job}</div><div class="c">${KIND_STATS[k].cost} thread a span</div>`;
+      c.innerHTML = `<span class="sw" style="background:${col}"></span><span class="t">${KIND_TEXT[k].name}</span><span class="key">${i + 1}</span>
+        <div class="d"><b>${KIND_TEXT[k].role}</b> ${KIND_TEXT[k].job}<br><i>${KIND_STATS[k].cost} thread a span</i></div>`;
       c.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         this.onTool?.(k);
@@ -80,27 +94,38 @@ export class Hud {
       tray.append(c);
       this.cards.set(k, c);
     });
-    const knot = el('div', 'card tool clickable', `<span class="key">K</span><div class="t">Knot</div><div class="d">Click your line. Holds it past a cut.</div><div class="c">8 thread</div>`);
+    const knot = el('div', 'card tool clickable', `<span class="ico">${KNOT_ICON}</span><span class="t">Knot</span><span class="key">K</span><div class="d">Tap one of your lines to tie a knot. A cut behind it stops there.<br><i>8 thread</i></div>`);
     knot.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.onTool?.('knot');
     });
     tray.append(knot);
     this.cards.set('knot', knot);
-    const pause = el('div', 'card tool clickable', `<span class="key">Space</span><div class="t">Pause</div><div class="d">Stop time and plan.</div>`);
+    const pause = el('div', 'card tool pausebtn clickable', `<span class="ico">${PAUSE_ICON}</span><span class="t">Pause</span><span class="key">Space</span><div class="d">Stop time and plan your lines.</div>`);
     pause.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.onPause?.();
     });
     tray.append(pause);
+    this.pauseCard = pause;
 
-    this.helpEl.innerHTML = '<b>Drag</b> from your spool to march &middot; <b>Right click</b> your line to retreat<br><b>Click</b> a glowing crossing to go over &middot; <b>Scroll</b> to zoom, <b>right drag</b> to pan';
-    this.root.append(this.tagBox, top, tray, this.tipEl, this.toastBox, this.promptEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl);
+    this.coachEl.append(this.coachText);
+    this.skipEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.onSkip?.();
+    });
+    this.helpEl.innerHTML = `<b>Drag</b> from your spool to march<br><b>Right click</b> your line to fall back<br><b>Click</b> a glowing crossing to go over<br><b>Scroll</b> to zoom &middot; <b>right drag</b> to pan`;
+    const helpBtn = el('button', 'helpbtn clickable', '?');
+    helpBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.helpEl.classList.toggle('on');
+    });
+    this.root.append(this.tagBox, top, tray, this.tipEl, this.toastBox, this.coachEl, this.skipEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl, helpBtn);
     host.append(this.root);
   }
 
   setRival(name: string) {
-    this.rivalName.innerHTML = `${name} <small>madder</small>`;
+    this.rivalName.textContent = name;
   }
 
   setTool(t: Tool) {
@@ -109,39 +134,91 @@ export class Hud {
 
   setPaused(on: boolean) {
     this.pausedEl.classList.toggle('on', on);
+    this.pauseCard.classList.toggle('on', on);
+    this.pauseCard.querySelector('.t')!.textContent = on ? 'Play' : 'Pause';
   }
 
   showHelp(on: boolean) {
-    this.helpEl.style.display = on ? '' : 'none';
+    this.helpEl.classList.toggle('on', on);
   }
 
   update(w: World, me: Side) {
     for (const side of [0, 1] as Side[]) {
       const st = w.sides[side];
       const cap = w.cap(side);
-      this.thread[side].style.width = `${(100 * st.thread) / cap}%`;
       const idx = side === me ? 0 : 1;
-      this.stats[idx].innerHTML = `<span><b>${Math.floor(st.thread)}</b> / ${cap} thread</span><span>+${w.income(side).toFixed(0)}/s</span><span><b>${w.armySize(side)}</b> soldiers</span>`;
+      this.thread[idx].style.width = `${(100 * st.thread) / cap}%`;
+      const n = String(w.armySize(side));
+      if (this.army[idx].textContent !== n) this.army[idx].textContent = n;
+      this.stats[idx].innerHTML = `Thread <b>${Math.floor(st.thread)}</b> of ${cap}, +${w.income(side).toFixed(0)} a second<br>Soldiers on the cloth <b>${n}</b>`;
     }
     w.holdings.forEach((h, i) => {
       const p = this.pips[i];
       p.className = `pip${h.owner === -1 ? '' : ` o${h.owner}`}${h.contested ? ' contested' : ''}`;
     });
     const s: Side | null = w.holdTimer[0] > 0 ? 0 : w.holdTimer[1] > 0 ? 1 : null;
+    let cls = 'holdtimer on goal';
+    let text: string;
     if (s !== null) {
       const left = Math.max(0, HOLD_TO_WIN - w.holdTimer[s]);
-      this.holdTimer.className = `holdtimer on s${s}`;
-      this.holdTimer.textContent = `${s === me ? 'You hold' : 'They hold'} ${w.holdingsOwned(s) === 3 ? 'all three' : 'two of three'} · ${Math.ceil(left)}s`;
+      cls = `holdtimer on s${s}`;
+      text = `${s === me ? 'You hold' : 'They hold'} ${w.holdingsOwned(s) === 3 ? 'all three' : 'two'} · ${Math.ceil(left)}s to win`;
+    } else if (this.lesson) {
+      cls = 'holdtimer';
+      text = '';
     } else if (w.time < ROOT_WARD) {
-      this.holdTimer.className = 'holdtimer on ward';
-      this.holdTimer.innerHTML = `Cut their spool's thread, or hold all three<small>The opening: no win for ${Math.ceil(ROOT_WARD - w.time)}s</small>`;
-    } else {
-      this.holdTimer.className = 'holdtimer on goal';
-      this.holdTimer.textContent = w.time >= LATE_HOLD ? 'Cut their spool’s thread, or hold two of three for 45s' : 'Cut their spool’s thread, or hold all three for 45s';
-    }
+      text = `Cut their spool’s thread, or hold all 3 <span class="soon">· wins count in ${Math.ceil(ROOT_WARD - w.time)}s</span>`;
+    } else text = w.time >= LATE_HOLD ? 'Cut their spool’s thread, or hold 2 of 3' : 'Cut their spool’s thread, or hold all 3';
+    if (this.holdTimer.className !== cls) this.holdTimer.className = cls;
+    if (this.holdTimer.innerHTML !== text) this.holdTimer.innerHTML = text;
     const thread = w.sides[me].thread;
     for (const k of ['wool', 'silk', 'gold'] as Kind[]) this.cards.get(k)!.classList.toggle('dim', thread < KIND_STATS[k].cost * 3);
     this.cards.get('knot')!.classList.toggle('dim', thread < w.mods[me].knotCost);
+    if (this.coachAt) {
+      const r = this.coachEl.getBoundingClientRect();
+      const x = Math.max(r.width / 2 + 8, Math.min(innerWidth - r.width / 2 - 8, this.coachAt.x));
+      const below = this.coachAt.y - r.height - 26 < 90;
+      const y = below ? this.coachAt.y + 30 : this.coachAt.y - 26;
+      this.coachEl.classList.toggle('below', below);
+      this.coachEl.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, ${below ? '0' : '-100%'})`;
+      this.coachEl.style.setProperty('--arrow', `${Math.round(this.coachAt.x - x)}px`);
+    }
+  }
+
+  /**
+   * The one instruction a new player needs now, pinned beside the thing it is about.
+   * Call anchor() every frame with the screen point; without one it sits under the top bar.
+   */
+  coach(text: string | null) {
+    if (!text) {
+      this.coachEl.classList.remove('on');
+      return;
+    }
+    if (this.coachText.innerHTML !== text) {
+      this.coachText.innerHTML = text;
+      this.coachEl.classList.remove('on');
+      void this.coachEl.offsetWidth;
+    }
+    this.coachEl.classList.add('on');
+  }
+
+  anchor(at: { x: number; y: number } | null) {
+    this.coachAt = at;
+    this.coachEl.classList.toggle('free', !at);
+    if (!at) {
+      this.coachEl.style.transform = '';
+      this.coachEl.style.removeProperty('--arrow');
+    }
+  }
+
+  showSkip(on: boolean) {
+    this.skipEl.classList.toggle('on', on);
+  }
+
+  /** Older call sites: a plain instruction, no anchor. */
+  prompt(text: string | null, _sub = '') {
+    this.anchor(null);
+    this.coach(text);
   }
 
   /** Names pinned to things on the cloth (your spool, theirs, the holdings) for a new player. */
@@ -178,7 +255,7 @@ export class Hud {
     const t = el('div', `toast${side >= 0 ? ` s${side}` : ''}`);
     t.textContent = text;
     this.toastBox.prepend(t);
-    while (this.toastBox.children.length > 5) this.toastBox.lastElementChild!.remove();
+    while (this.toastBox.children.length > 3) this.toastBox.lastElementChild!.remove();
     setTimeout(() => t.remove(), 4100);
   }
 
@@ -195,15 +272,6 @@ export class Hud {
     this.sayEl.classList.add('on');
     clearTimeout(this.sayTimer as unknown as ReturnType<typeof setTimeout>);
     this.sayTimer = +setTimeout(() => this.sayEl.classList.remove('on'), 4200 + text.length * 30);
-  }
-
-  prompt(text: string | null, sub = '') {
-    if (!text) {
-      this.promptEl.classList.remove('on');
-      return;
-    }
-    this.promptEl.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
-    this.promptEl.classList.add('on');
   }
 
   banner(big: string | null, sub = '') {
