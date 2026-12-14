@@ -31,9 +31,12 @@ function twistedMaterial(sheen = 0.6) {
 }
 
 interface Rope {
+  wait: number; // seconds before the zip reaches this piece; until then it lies flat and still
   p: Float32Array; // x,y,z per point
   q: Float32Array; // previous
   n: number;
+  side: Side;
+  kind: 'wool' | 'silk' | 'gold';
   color: THREE.Color;
   age: number;
   life: number;
@@ -56,6 +59,8 @@ export class ThreadLayer {
   private aShine: THREE.InstancedBufferAttribute;
   private ropeLen: THREE.InstancedBufferAttribute;
   private ropeList: Rope[] = [];
+  /** called where the zip tears each piece loose, so fx can throw fibres */
+  onTear?: (x: number, z: number, side: Side, kind: 'wool' | 'silk' | 'gold') => void;
   private tmpM = new THREE.Matrix4();
   private tmpQ = new THREE.Quaternion();
   private tmpS = new THREE.Vector3();
@@ -366,7 +371,7 @@ export class ThreadLayer {
   // ---------------------------------------------------------------- unravel
 
   /** A cut thread springs loose: rope physics, curling and lifting off the cloth. */
-  unravel(pts: Vec2[], side: Side, kind: 'wool' | 'silk' | 'gold', cutAtStart = true) {
+  unravel(pts: Vec2[], side: Side, kind: 'wool' | 'silk' | 'gold', cutAtStart = true, wave?: { delay: number; runs: number }) {
     const dense: Vec2[] = [];
     for (let i = 0; i < pts.length - 1; i++) {
       dense.push(pts[i]);
@@ -374,7 +379,8 @@ export class ThreadLayer {
     }
     dense.push(pts[pts.length - 1]);
     // break long threads into a few pieces so they curl separately
-    const pieceLen = 14 + Math.floor(Math.random() * 8);
+    // short pieces when a zip runs, so the tear travels visibly; longer ones for a plain wind home
+    const pieceLen = wave ? 5 + Math.floor(Math.random() * 3) : 14 + Math.floor(Math.random() * 8);
     for (let start = 0; start < dense.length - 1; start += pieceLen) {
       const chunk = dense.slice(start, Math.min(dense.length, start + pieceLen + 1));
       if (chunk.length < 2) continue;
@@ -397,9 +403,10 @@ export class ThreadLayer {
         q[i * 3 + 1] = w.y - (0.06 + Math.random() * 0.06) * (0.4 + Math.sin(i * 0.5) * 0.6 + 0.6) * dt * 60;
         q[i * 3 + 2] = w.z - (ty * 0.05 * (1 - k) + tx * curl) * 1;
       }
-      this.ropeList.push({ p, q, n, color: new THREE.Color(threadHex(side, kind)), age: 0, life: 2.6 + Math.random() * 0.8, rest: 0.5 });
+      const wait = wave ? wave.delay + wave.runs * (start / Math.max(1, dense.length - 1)) : 0;
+      this.ropeList.push({ p, q, n, color: new THREE.Color(threadHex(side, kind)), age: 0, life: 2.6 + Math.random() * 0.8, rest: 0.5, wait, side, kind });
     }
-    if (this.ropeList.length > 120) this.ropeList.splice(0, this.ropeList.length - 120);
+    if (this.ropeList.length > 260) this.ropeList.splice(0, this.ropeList.length - 260);
   }
 
   stepRopes(dt: number) {
@@ -407,10 +414,25 @@ export class ThreadLayer {
     let n = 0;
     const live: Rope[] = [];
     for (const r of this.ropeList) {
-      r.age += dt;
+      if (r.wait > 0) {
+        r.wait -= dt;
+        if (r.wait <= 0) this.onTear?.(r.p[0], r.p[2], r.side, r.kind);
+      } else r.age += dt;
       if (r.age > r.life) continue;
       live.push(r);
       const { p, q } = r;
+      if (r.wait > 0) {
+        // still woven in: draw it flat where it lies
+        for (let i = 0; i < r.n - 1 && n < 7990; i++) {
+          this.tmpA.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+          this.tmpB.set(p[i * 3 + 3], p[i * 3 + 4], p[i * 3 + 5]);
+          const len = this.place(this.ropes, n, this.tmpA.clone(), this.tmpB.clone(), 1);
+          this.ropes.setColorAt(n, r.color);
+          this.ropeLen.setX(n, len * 2.2);
+          n++;
+        }
+        continue;
+      }
       const g = -9 * h * h;
       for (let i = 0; i < r.n; i++) {
         const ix = i * 3;

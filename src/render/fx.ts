@@ -132,18 +132,30 @@ export class Fx {
     const base = toWorld({ x, y }, 0.5);
     const colA = new THREE.Color(SIDE_COLORS[side][kind]);
     const colB = new THREE.Color(0xf3e6c8);
-    for (let i = 0; i < 12; i++) {
+    // a tuft of loose yarn: a burst of floss and a ring in his colours
+    this.wave({ x, y }, 1.3, 0.45, SIDE_COLORS[side][kind]);
+    for (let i = 0; i < 26; i++) {
       const a = Math.random() * Math.PI * 2;
-      const sp = 0.6 + Math.random() * 1.6;
+      const sp = 0.9 + Math.random() * 2.4;
       this.emit(
         base.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, Math.random() * 0.6, 0)),
         new THREE.Vector3(Math.cos(a) * sp, 1 + Math.random() * 2, Math.sin(a) * sp),
         i % 4 === 0 ? colB : colA,
-        0.07 + Math.random() * 0.06,
-        0.6 + Math.random() * 0.6,
+        0.08 + Math.random() * 0.09,
+        0.7 + Math.random() * 0.8,
         2.5,
         -5,
       );
+    }
+  }
+
+  /** Where the unravel tears a piece of thread loose: a flick of fibres. */
+  tear(wx: number, wz: number, side: Side, kind: Kind) {
+    const c = new THREE.Color(SIDE_COLORS[side][kind]);
+    const cream = new THREE.Color(0xf3e6c8);
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.emit(new THREE.Vector3(wx, 0.15, wz), new THREE.Vector3(Math.cos(a) * 1.2, 1.5 + Math.random() * 2, Math.sin(a) * 1.2), i % 3 ? c : cream, 0.05 + Math.random() * 0.05, 0.4 + Math.random() * 0.4, 3, -6);
     }
   }
 
@@ -191,7 +203,7 @@ export class Fx {
     }
   }
 
-  wave(p: Vec2, size: number, life: number, color: number) {
+  wave(p: Vec2, size: number, life: number, color: number | string) {
     const m = new THREE.Mesh(this.waveGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     m.position.copy(toWorld(p, 0.15));
     m.renderOrder = 9;

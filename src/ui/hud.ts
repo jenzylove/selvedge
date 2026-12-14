@@ -240,6 +240,13 @@ export class Hud {
     });
   }
 
+  /** A big stitched count over the cloth where a cut landed ("18 unravelled"). Battle moves and removes it. */
+  stitchCount(n: number, mine: boolean): HTMLElement {
+    const e = el('div', `count ${mine ? 'me' : 'them'}`, `<b>${n}</b> unravelled`);
+    this.root.insertBefore(e, this.tagBox.nextSibling);
+    return e;
+  }
+
   tip(x: number, y: number, html: string | null, bad = false) {
     if (!html) {
       this.tipEl.classList.remove('on');

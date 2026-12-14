@@ -18,6 +18,7 @@ interface Shown {
   dying: number; // 0 alive, >0 seconds since death
   hit: number; // brief flash when a fight starts
   wasFighting: boolean;
+  hold?: number; // seconds a cut soldier keeps standing until the unravel reaches him
 }
 
 /**
@@ -40,6 +41,8 @@ export class SoldierLayer {
   atlasCanvas: HTMLCanvasElement;
   /** called when a soldier comes apart, so fx can throw floss */
   onFray?: (x: number, y: number, side: Side, kind: Kind) => void;
+  /** seconds until an unravel wave reaches this spot (0 when none is coming) */
+  holdFray?: (x: number, y: number, side: Side) => number;
 
   constructor() {
     const { texture, canvas } = soldierAtlas();
@@ -126,6 +129,13 @@ export class SoldierLayer {
     }
     for (const [id, d] of this.shown) {
       if (seen.has(id) || d.dying > 0) continue;
+      if (d.hold === undefined) d.hold = this.holdFray?.(d.x, d.y, d.side) ?? 0;
+      if (d.hold > 0) {
+        // the zip has not reached him yet: he stands, trembling
+        d.hold -= dt;
+        d.hit = 0.6;
+        continue;
+      }
       d.dying = 0.0001;
       this.onFray?.(d.x, d.y, d.side, d.kind);
     }
@@ -158,6 +168,7 @@ export class SoldierLayer {
           frame = Math.sin(t * 12 + d.phase) > 0 ? FRAMES.fight : FRAMES.stand;
         }
       }
+      if (d.hold !== undefined && d.hold > 0) bob = Math.abs(Math.sin(t * 40 + d.phase)) * 0.03 * size;
       const p = toWorld({ x: d.x, y: d.y }, 0.05 + bob);
       const yaw = Math.atan2(camPos.x - p.x, camPos.z - p.z);
       // lean the card back toward the lens: the camera looks almost straight down, so an upright card reads as a sliver

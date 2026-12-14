@@ -89,7 +89,7 @@ export interface SideState {
 export type SimEvent =
   | { type: 'route'; side: Side; lineId: number; kind: Kind }
   | { type: 'snip'; side: Side; pos: Vec2; kind: Kind; retreat: boolean }
-  | { type: 'unravel'; side: Side; kind: Kind; pts: Vec2[]; retreat: boolean; by: Side | -1 }
+  | { type: 'unravel'; side: Side; kind: Kind; pts: Vec2[]; retreat: boolean; by: Side | -1; lost: number }
   | { type: 'fray'; side: Side; kind: Kind; pos: Vec2 }
   | { type: 'clash'; pos: Vec2; size: number }
   | { type: 'battle'; pos: Vec2; winner: Side | -1; size: number }
@@ -494,9 +494,8 @@ export class World {
       this.sides[owner].thread = Math.min(this.cap(owner), this.sides[owner].thread + looseLen * per);
       this.events.push({ type: 'snip', side: owner, pos: pointAt(line.pts, c), kind: line.kind, retreat: true });
     }
-    if (loose.length >= 2) {
-      this.events.push({ type: 'unravel', side: owner, kind: line.kind, pts: loose, retreat: !enemy, by: enemy ? cause.side : -1 });
-    }
+    const unravelEv: SimEvent | null = loose.length >= 2 ? { type: 'unravel', side: owner, kind: line.kind, pts: loose, retreat: !enemy, by: enemy ? cause.side : -1, lost: 0 } : null;
+    if (unravelEv) this.events.push(unravelEv);
 
     // a knot keeps everything beyond it: split it off as its own piece
     let survivor: Line | null = null;
@@ -519,6 +518,7 @@ export class World {
         s.post -= knot as number;
       } else if (s.s >= c - 1e-6 && s.s > 0) {
         this.killSoldier(s, true);
+        if (unravelEv && unravelEv.type === 'unravel') unravelEv.lost++;
       }
     }
 

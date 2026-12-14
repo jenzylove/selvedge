@@ -11,6 +11,7 @@ import { ThreadLayer } from '../render/threads';
 import type { Hud, Tool } from '../ui/hud';
 import { General } from './ai';
 import { Lesson } from './lesson';
+import { Zips } from './zips';
 import { sfx } from '../audio/sfx';
 import { TAUNTS, tauntKey, type TauntEvent } from './taunts';
 
@@ -53,6 +54,9 @@ export class Battle {
   paused = false;
   timeScale = 1;
   private slowT = 0;
+  private slowLen = 0.7;
+  private zips = new Zips();
+  private counts: { el: HTMLElement; at: Vec2; wait: number; age: number }[] = [];
   private acc = 0;
   private t = 0;
   private drawing: { raw: Vec2[]; plan: RoutePlan | null } | null = null;
@@ -85,6 +89,8 @@ export class Battle {
     this.board = new Board(opts.panel, stage.maxAniso);
     for (const g of [this.board.group, this.threads.group, this.soldiers.group, this.fx.group]) stage.scene.add(g);
     this.soldiers.onFray = (x, y, side, kind) => this.fx.fray(x, y, side, kind);
+    this.soldiers.holdFray = (x, y, side) => this.zips.holdAt(x, y, side);
+    this.threads.onTear = (x, z, side, kind) => this.fx.tear(x, z, side, kind);
     this.fx.setViewportHeight(stage.renderer.domElement.clientHeight);
     hud.setRival(GENERAL_NAMES[opts.panel.general]);
     hud.setTool(this.tool);
@@ -304,11 +310,32 @@ export class Battle {
     this.hud.tags(list);
   }
 
+  /** Move the stitched counts with the camera: pop in when the wave lands, rise, fade. */
+  private moveCounts(dt: number) {
+    this.counts = this.counts.filter((c) => {
+      if (c.wait > 0) {
+        c.wait -= dt;
+        return true;
+      }
+      c.age += dt;
+      const f = c.age / 2.6;
+      if (f >= 1) {
+        c.el.remove();
+        return false;
+      }
+      const p = this.stage.project(c.at, 1.5);
+      const pop = f < 0.1 ? 1.4 - f * 4 : 1;
+      c.el.style.opacity = String(f < 0.06 ? f / 0.06 : f > 0.75 ? 1 - (f - 0.75) / 0.25 : 1);
+      c.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 60 - f * 40)}px) translate(-50%, -50%) scale(${pop.toFixed(3)})`;
+      return true;
+    });
+  }
+
   update(dt: number) {
     this.t += dt;
     if (this.slowT > 0) {
       this.slowT -= dt;
-      this.timeScale = 0.3 + 0.7 * Math.max(0, 1 - this.slowT / 0.7) ** 2;
+      this.timeScale = 0.3 + 0.7 * Math.max(0, 1 - this.slowT / this.slowLen) ** 2;
     } else this.timeScale = 1;
     const simDt = this.paused ? 0 : dt * this.timeScale;
     if (!this.ended) {
@@ -349,6 +376,8 @@ export class Battle {
     this.threads.showPlan(this.drawing?.plan ?? null, this.drawing?.raw ?? null, this.t);
     this.threads.sync(this.world, ME);
     this.threads.syncCrossings(this.world, ME, this.t);
+    this.zips.step(dt * (this.paused ? 0.05 : this.timeScale));
+    this.moveCounts(this.paused ? 0 : dt * this.timeScale);
     this.threads.stepRopes(dt * (this.paused ? 0.05 : this.timeScale));
     this.soldiers.update(this.world, this.stage.camera, this.paused ? 0 : dt * this.timeScale, this.t, ME);
     this.board.update(this.world, dt, this.t);
@@ -360,6 +389,9 @@ export class Battle {
   private handleEvents() {
     const evs = this.world.drainEvents();
     let unravelled: [number, number] = [0, 0];
+    // per side in this batch: where the cut was and when the last wave finishes
+    const cutAt: (Vec2 | null)[] = [null, null];
+    const waveEnd = [0, 0];
     for (const e of evs) {
       this.onEvent?.(e);
       this.lesson?.onEvent(e);
@@ -376,10 +408,16 @@ export class Battle {
           } else this.fx.sparks(e.pos, 8, 0xfff0d0);
           break;
         case 'unravel': {
-          this.threads.unravel(e.pts, e.side, e.kind);
-          if (!e.retreat && this.unravels.length < 80) this.unravels.push({ side: e.side, pts: e.pts.map((p) => ({ ...p })) });
-          const lost = Math.round(this.lostOn(e.pts));
-          unravelled[e.side] += lost;
+          if (e.retreat) {
+            this.threads.unravel(e.pts, e.side, e.kind);
+            break;
+          }
+          const wave = this.zips.add(e.side, e.pts);
+          this.threads.unravel(e.pts, e.side, e.kind, true, wave);
+          if (this.unravels.length < 80) this.unravels.push({ side: e.side, pts: e.pts.map((p) => ({ ...p })) });
+          unravelled[e.side] += e.lost;
+          cutAt[e.side] ??= { ...e.pts[0] };
+          waveEnd[e.side] = Math.max(waveEnd[e.side], wave.delay + wave.runs);
           break;
         }
         case 'clash':
@@ -440,7 +478,13 @@ export class Battle {
     for (const side of [0, 1] as Side[]) {
       const n = unravelled[side];
       if (n <= 0 || this.opts.demo) continue;
-      if (n >= 6) this.slowT = 0.7;
+      // the wave runs in slow time, and the count is stitched where the cut was once it lands
+      if (n >= 4) {
+        this.slowLen = Math.min(1.8, waveEnd[side] * 0.5 + 0.5);
+        this.slowT = this.slowLen;
+      }
+      const at = cutAt[side];
+      if (at && n >= 2) this.counts.push({ el: this.hud.stitchCount(n, side === ME), at, wait: waveEnd[side], age: 0 });
       sfx.unravel(n, side === ME);
       if (n >= 6) this.taunt(side === ME ? 'cutYou' : 'cutThem');
       this.hud.toast(side === ME ? `Your line was cut: ${n} soldier${n === 1 ? "" : "s"} unravelled.` : `Snip! ${n} of theirs unravelled.`, side === ME ? FOE : ME);
@@ -448,10 +492,6 @@ export class Battle {
     unravelled = [0, 0];
   }
 
-  /** How many soldiers were standing on the loose stretch (counted from the fray the sim already applied). */
-  private lostOn(pts: Vec2[]) {
-    return Math.max(0, Math.round((pts.length - 1) / 4));
-  }
 
   private endBattle(won: boolean, reason: 'root' | 'hold') {
     if (this.ended) return;
@@ -461,6 +501,7 @@ export class Battle {
     if (won) sfx.win();
     else sfx.lose();
     this.taunt(won ? 'losing' : 'winning', true);
+    this.slowLen = 0.7;
     this.slowT = 0.7;
     this.togglePauseOff();
     this.hud.banner(won ? 'Victory' : 'Defeat', reason === 'root' ? (won ? 'You cut their root thread.' : 'They cut your root thread.') : won ? 'You held all three for 45 seconds.' : 'They held all three for 45 seconds.');
@@ -485,6 +526,8 @@ export class Battle {
   }
 
   dispose() {
+    for (const c of this.counts) c.el.remove();
+    this.counts = [];
     this.lesson?.dispose();
     this.threads.showHint(null, 0);
     for (const [t, type, fn] of this.listeners) t.removeEventListener(type, fn);
