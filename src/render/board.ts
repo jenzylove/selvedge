@@ -4,13 +4,13 @@ import type { PanelDef } from '../sim/panels';
 import type { World } from '../sim/world';
 import { SIDE_COLORS, SIDE_TRIM } from './palette';
 import { toWorld } from './stage';
-import { CLOTH_H, CLOTH_W, clothTexture, medallionTexture, weaveNormal, woodTexture, woundTexture } from './textures';
+import { CLOTH_H, CLOTH_W, castleTexture, clothTexture, medallionTexture, weaveNormal, woodTexture, woundTexture } from './textures';
 
 /** The cloth itself, the three goldwork holdings and the two spools at the selvedges. */
 export class Board {
   group = new THREE.Group();
   cloth: THREE.Mesh;
-  private holdings: { disc: THREE.Mesh; ring: THREE.Mesh; ringMat: THREE.MeshStandardMaterial; banner: THREE.Mesh; bannerMat: THREE.MeshStandardMaterial; pole: THREE.Group; glow: number }[] = [];
+  private holdings: { disc: THREE.Mesh; ring: THREE.Mesh; ringMat: THREE.MeshStandardMaterial; banner: THREE.Mesh; bannerMat: THREE.MeshStandardMaterial; pole: THREE.Group; castle: THREE.Mesh; glow: number }[] = [];
   private spools: { wound: THREE.Mesh; group: THREE.Group; pulse: number }[] = [];
   private bannerGeo: THREE.PlaneGeometry;
 
@@ -45,6 +45,13 @@ export class Board {
     const rim = new THREE.MeshStandardMaterial({ color: 0x8a6a2a, metalness: 0.8, roughness: 0.45 });
     this.bannerGeo = new THREE.PlaneGeometry(0.9, 0.55, 8, 1);
     this.bannerGeo.translate(0.45, 0, 0);
+    // one embroidered castle card per holding, standing on the medallion and turned to the lens
+    const castleTex = castleTexture();
+    const CASTLE = 4.2;
+    const castleGeo = new THREE.PlaneGeometry(CASTLE, CASTLE);
+    castleGeo.translate(0, CASTLE * 0.47, 0);
+    const castleMat = new THREE.MeshLambertMaterial({ map: castleTex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: castleTex, emissiveIntensity: 0.32 });
+    const castleDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: castleTex, alphaTest: 0.5, side: THREE.DoubleSide });
     for (const h of panel.holdings) {
       const disc = new THREE.Mesh(discGeo, [rim, top, rim]);
       disc.position.copy(toWorld(h, 0.06));
@@ -66,9 +73,16 @@ export class Board {
       banner.position.y = 1.55;
       banner.castShadow = true;
       pole.add(banner);
-      pole.position.copy(toWorld({ x: h.x + 0.55, y: h.y - 0.35 }, 0.1));
-      this.group.add(pole);
-      this.holdings.push({ disc, ring, ringMat, banner, bannerMat, pole, glow: 0 });
+      const castle = new THREE.Mesh(castleGeo, castleMat);
+      castle.customDepthMaterial = castleDepth;
+      castle.castShadow = true;
+      castle.position.copy(toWorld(h, 0.1));
+      this.group.add(castle);
+      // the owner's flag flies from the keep's finial
+      pole.scale.setScalar(0.8);
+      pole.position.set(0, CASTLE * 0.47 + CASTLE * 0.41 - 0.1, 0.02);
+      castle.add(pole);
+      this.holdings.push({ disc, ring, ringMat, banner, bannerMat, pole, castle, glow: 0 });
     }
 
     // spools: turned wood with the side's wool wound on, standing at each home selvedge
@@ -116,7 +130,7 @@ export class Board {
     if (s) s.pulse = 1;
   }
 
-  update(world: World, dt: number, t: number) {
+  update(world: World, dt: number, t: number, camera?: THREE.Camera) {
     world.holdings.forEach((h, i) => {
       const v = this.holdings[i];
       if (!v) return;
@@ -135,6 +149,14 @@ export class Board {
       }
       p.needsUpdate = true;
       v.pole.visible = h.owner !== -1 || h.contested;
+      if (camera) {
+        // face the lens and lean back toward it, as the soldiers do
+        const p = v.castle.position;
+        const c = camera.position;
+        const yaw = Math.atan2(c.x - p.x, c.z - p.z);
+        const elev = Math.atan2(c.y - p.y, Math.hypot(c.x - p.x, c.z - p.z));
+        v.castle.rotation.set(-(Math.PI / 2 - elev) * 0.9, yaw, 0, 'YXZ');
+      }
     });
     this.spools.forEach((s, side) => {
       const frac = Math.max(0, Math.min(1, world.sides[side as Side].thread / world.cap(side as Side)));

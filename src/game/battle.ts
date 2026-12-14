@@ -380,7 +380,7 @@ export class Battle {
     this.moveCounts(this.paused ? 0 : dt * this.timeScale);
     this.threads.stepRopes(dt * (this.paused ? 0.05 : this.timeScale));
     this.soldiers.update(this.world, this.stage.camera, this.paused ? 0 : dt * this.timeScale, this.t, ME);
-    this.board.update(this.world, dt, this.t);
+    this.board.update(this.world, dt, this.t, this.stage.camera);
     this.fx.update(this.paused ? 0 : dt * this.timeScale);
     this.hud.update(this.world, ME);
     this.pinTags();

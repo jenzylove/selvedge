@@ -137,6 +137,53 @@ export function paintCloth(panel: PanelDef, pxPerSpan = 44): HTMLCanvasElement {
     }
   trees.sort((a, b) => a[1] - b[1]);
   for (const [x, y] of trees) drawTree(ctx, ...P(x, y), S * (0.75 + rand() * 0.35));
+
+  // scenes in the open cloth, as the tapestry fills its ground: hamlets, trees, hills, birds, and longships on the water.
+  // Slightly faded, so the armies' threads stay the loudest thing on the cloth.
+  const terrainAt = (q: { x: number; y: number }) => {
+    let t = 0;
+    for (const sh of panel.shapes) if (inShape(q, sh)) t = sh.terrain;
+    return t;
+  };
+  const keepClear = [...panel.spools.map((p) => ({ ...p, r: 5.5 })), ...panel.holdings.map((p) => ({ ...p, r: 4.2 }))];
+  const placed: { x: number; y: number }[] = [];
+  const free = (q: { x: number; y: number }, gap: number) =>
+    keepClear.every((k) => Math.hypot(k.x - q.x, k.y - q.y) > k.r) && placed.every((p) => Math.hypot(p.x - q.x, p.y - q.y) > gap);
+  ctx.save();
+  ctx.globalAlpha = 0.62;
+  // longships on loose weave (rivers, marsh)
+  for (let tries = 0; tries < 400 && placed.length < 2; tries++) {
+    const q = { x: 4 + rand() * (GRID_W - 8), y: 3 + rand() * (GRID_H - 6) };
+    if (terrainAt(q) !== T_LOOSE || !free(q, 10)) continue;
+    // the whole hull must sit on water
+    if (terrainAt({ x: q.x - 1.2, y: q.y }) !== T_LOOSE || terrainAt({ x: q.x + 1.2, y: q.y }) !== T_LOOSE) continue;
+    placed.push(q);
+    drawShip(ctx, ...P(q.x, q.y), S * 3.4, rand() < 0.5);
+  }
+  const motifs = ['hamlet', 'trees', 'birds', 'hills', 'hamlet', 'trees', 'birds', 'hills', 'hamlet', 'trees', 'birds', 'hills', 'trees', 'birds'];
+  let m = 0;
+  for (let tries = 0; tries < 1500 && m < motifs.length; tries++) {
+    const q = { x: 3 + rand() * (GRID_W - 6), y: 2.5 + rand() * (GRID_H - 5) };
+    if (terrainAt(q) !== 0 || !free(q, 6.5)) continue;
+    const ok = [-2.6, 2.6].every((dx) => terrainAt({ x: q.x + dx, y: q.y }) === 0);
+    if (!ok) continue;
+    placed.push(q);
+    const [x, y] = P(q.x, q.y);
+    const kind = motifs[m++];
+    if (kind === 'hamlet') {
+      drawHouse(ctx, x - S * 1.5, y, S * 2.7, rand());
+      drawHouse(ctx, x + S * 1.2, y + S * 0.3, S * 2.1, rand());
+      drawTree(ctx, x + S * 2.9, y + S * 0.3, S * 1.6);
+    } else if (kind === 'trees') {
+      drawTree(ctx, x - S * 0.9, y, S * 2);
+      drawTree(ctx, x + S * 0.8, y + S * 0.2, S * 1.7);
+      drawTree(ctx, x, y + S * 0.5, S * 1.4);
+    } else if (kind === 'birds') {
+      const colors = ['#2e5f93', '#9c2b25', '#3f6b46', '#c79a3a'];
+      for (let i = 0; i < 3; i++) drawBird(ctx, x + (i - 1) * S * 1.6, y + Math.sin(i * 2.1) * S * 0.6, S * 1.35, colors[(i + m) % colors.length], i === 1);
+    } else drawHills(ctx, x, y, S * 1.8);
+  }
+  ctx.restore();
   ctx.restore();
 
   // the selvedge: a double stitched edge around the field
@@ -695,4 +742,198 @@ function drawKnight(ctx: Ctx, C: number, side: Side, frame: number) {
   sh.quadraticCurveTo(38 * s, 44 * s, 38 * s, 32 * s);
   satin(ctx, sh, trim, 1.57, 1.4 * s, 1.3 * s);
   outline(ctx, sh, GOLD, 1.3 * s, 2.6 * s);
+}
+
+/**
+ * A holding's castle in the Bayeux manner: a keep with a scaled roof between two crenellated towers,
+ * blocks of buff, terracotta and sage, arched doors, on a hatched mound. Drawn once, shared by all holdings.
+ */
+export function castleTexture(): THREE.Texture {
+  reseed(77);
+  const C = 512;
+  const c = makeCanvas(C, C);
+  const ctx = c.getContext('2d')!;
+  const s = C / 100;
+  const R = (x0: number, y0: number, x1: number, y1: number) => P(x0 * s, y0 * s, x1 * s, y0 * s, x1 * s, y1 * s, x0 * s, y1 * s);
+  const crenels = (x0: number, x1: number, y: number, col: string) => {
+    const w = (x1 - x0) / 5;
+    for (let i = 0; i < 5; i += 2) {
+      const m = R(x0 + i * w, y - 4, x0 + (i + 1) * w, y);
+      satin(ctx, m, col, 1.57, 1.4 * s, 1.3 * s, 0.2);
+      outline(ctx, m, OUT, 1.1 * s, 2.4 * s);
+    }
+  };
+  const arch = (cx: number, y0: number, w: number, h: number, col: string) => {
+    const a = new Path2D();
+    a.moveTo((cx - w / 2) * s, (y0 + h) * s);
+    a.lineTo((cx - w / 2) * s, (y0 + w / 2) * s);
+    a.arc(cx * s, (y0 + w / 2) * s, (w / 2) * s, Math.PI, 0);
+    a.lineTo((cx + w / 2) * s, (y0 + h) * s);
+    a.closePath();
+    satin(ctx, a, col, 1.57, 1.3 * s, 1.2 * s, 0.05);
+    outline(ctx, a, OUT, 1 * s, 2.2 * s);
+  };
+  // mound
+  const mound = new Path2D();
+  mound.moveTo(6 * s, 97 * s);
+  mound.quadraticCurveTo(50 * s, 72 * s, 94 * s, 97 * s);
+  mound.closePath();
+  satin(ctx, mound, '#9a7a46', 0.5, 1.6 * s, 1.4 * s, 0.15);
+  ctx.save();
+  ctx.clip(mound);
+  ctx.strokeStyle = 'rgba(60,40,20,0.45)';
+  ctx.lineWidth = 0.9 * s;
+  for (let x = -20; x < 120; x += 5) {
+    ctx.beginPath();
+    ctx.moveTo(x * s, 97 * s);
+    ctx.lineTo((x + 12) * s, 78 * s);
+    ctx.stroke();
+  }
+  ctx.restore();
+  outline(ctx, mound, OUT, 1.3 * s, 3 * s);
+  // side towers
+  for (const [x0, x1, col] of [[14, 32, '#7d9474'], [68, 86, '#7d9474']] as [number, number, string][]) {
+    const t = R(x0, 40, x1, 86);
+    satin(ctx, t, col, 1.57, 1.5 * s, 1.4 * s, 0.22);
+    ctx.save();
+    ctx.clip(t);
+    // coursed stone, couched in a darker thread
+    ctx.strokeStyle = 'rgba(40,50,36,0.5)';
+    ctx.lineWidth = 0.8 * s;
+    for (let y = 46; y < 86; y += 7) {
+      ctx.beginPath();
+      ctx.moveTo(x0 * s, y * s);
+      ctx.lineTo(x1 * s, y * s);
+      ctx.stroke();
+    }
+    ctx.restore();
+    outline(ctx, t, OUT, 1.3 * s, 3 * s);
+    crenels(x0, x1, 40, col);
+    arch((x0 + x1) / 2, 52, 6, 10, '#2e2218');
+  }
+  // keep
+  const keep = R(30, 34, 70, 88);
+  satin(ctx, keep, '#c9a066', 1.57, 1.5 * s, 1.4 * s, 0.25);
+  // bands of terracotta, as on the tapestry's buildings
+  for (const y of [48, 66]) {
+    const band = R(30, y, 70, y + 4);
+    satin(ctx, band, '#b25a3e', 0, 1.3 * s, 1.2 * s, 0.15);
+  }
+  outline(ctx, keep, OUT, 1.4 * s, 3 * s);
+  arch(50, 70, 14, 18, '#2a1e15');
+  arch(40, 53, 5, 9, '#3a2a1d');
+  arch(60, 53, 5, 9, '#3a2a1d');
+  // scaled roof
+  const roof = P(26 * s, 35 * s, 50 * s, 10 * s, 74 * s, 35 * s);
+  satin(ctx, roof, '#7a3f2c', 0.9, 1.4 * s, 1.3 * s, 0.2);
+  ctx.save();
+  ctx.clip(roof);
+  ctx.strokeStyle = 'rgba(240,210,170,0.35)';
+  ctx.lineWidth = 0.8 * s;
+  for (let y = 14; y < 36; y += 4)
+    for (let x = 20 + ((y / 4) % 2) * 3; x < 80; x += 6) {
+      ctx.beginPath();
+      ctx.arc(x * s, y * s, 3 * s, 0, Math.PI);
+      ctx.stroke();
+    }
+  ctx.restore();
+  outline(ctx, roof, OUT, 1.4 * s, 3 * s);
+  // a gold finial for the flag
+  const fin = new Path2D();
+  fin.arc(50 * s, 9 * s, 2.2 * s, 0, Math.PI * 2);
+  satin(ctx, fin, GOLD, 0.3, 1.2 * s, 1.1 * s, 0.4);
+  outline(ctx, fin, OUT, 1 * s, 2 * s);
+  return finish(c, true, 4);
+}
+
+/** A Bayeux house: a gabled hall in blocks of colour with an arched door. */
+function drawHouse(ctx: Ctx, x: number, y: number, s: number, r: number) {
+  const walls = ['#c9a066', '#7d9474', '#b9806a'][Math.floor(r * 3)];
+  const body = P(x - s * 0.4, y - s * 0.5, x + s * 0.4, y - s * 0.5, x + s * 0.4, y + s * 0.15, x - s * 0.4, y + s * 0.15);
+  satin(ctx, body, walls, 1.57, 1.3, 1.2, 0.2);
+  outline(ctx, body, 'rgba(35,28,20,0.85)', 1.2);
+  const roof = P(x - s * 0.52, y - s * 0.48, x, y - s * 0.95, x + s * 0.52, y - s * 0.48);
+  satin(ctx, roof, '#7a3f2c', 0.9, 1.3, 1.2, 0.2);
+  outline(ctx, roof, 'rgba(35,28,20,0.85)', 1.2);
+  const door = new Path2D();
+  door.moveTo(x - s * 0.1, y + s * 0.15);
+  door.lineTo(x - s * 0.1, y - s * 0.12);
+  door.arc(x, y - s * 0.12, s * 0.1, Math.PI, 0);
+  door.lineTo(x + s * 0.1, y + s * 0.15);
+  door.closePath();
+  satin(ctx, door, '#2e2218', 1.57, 1.2, 1.1, 0.05);
+}
+
+/** Rolling hills in couched outline, as the tapestry draws its ground. */
+function drawHills(ctx: Ctx, x: number, y: number, S: number) {
+  for (let k = 0; k < 2; k++) {
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      pts.push([x - S * 2.2 + t * S * 4.4, y + k * S * 0.45 - Math.sin(t * Math.PI) * S * (0.9 - k * 0.3)]);
+    }
+    couched(ctx, pts, k ? '#6f7f3a' : '#8a6a3a', S * 0.09);
+  }
+}
+
+/** A longship under sail, shields along the gunwale, dragon at the prow. */
+function drawShip(ctx: Ctx, x: number, y: number, s: number, flip: boolean) {
+  const m = new DOMMatrix().translate(x, y).scale(flip ? -1 : 1, 1);
+  const T = (p: Path2D) => {
+    const t = new Path2D();
+    t.addPath(p, m);
+    return t;
+  };
+  const hull = new Path2D();
+  hull.moveTo(-s * 0.55, -s * 0.12);
+  hull.quadraticCurveTo(-s * 0.3, s * 0.12, 0, s * 0.12);
+  hull.quadraticCurveTo(s * 0.32, s * 0.12, s * 0.55, -s * 0.14);
+  hull.lineTo(s * 0.6, -s * 0.3); // prow
+  hull.lineTo(s * 0.5, -s * 0.12);
+  hull.lineTo(-s * 0.5, -s * 0.12);
+  hull.lineTo(-s * 0.6, -s * 0.28); // stern
+  hull.closePath();
+  const th = T(hull);
+  satin(ctx, th, '#6b4a2a', 0.1, 1.4, 1.3, 0.2);
+  // hull strakes in alternating colour
+  ctx.save();
+  ctx.clip(th);
+  for (let i = 0; i < 3; i++) {
+    ctx.strokeStyle = ['#c79a3a', '#3f6b46', '#9c2b25'][i];
+    ctx.lineWidth = s * 0.025;
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.6, y - s * 0.02 + i * s * 0.05);
+    ctx.lineTo(x + s * 0.6, y - s * 0.02 + i * s * 0.05);
+    ctx.stroke();
+  }
+  ctx.restore();
+  outline(ctx, th, 'rgba(35,28,20,0.85)', 1.3);
+  // shields
+  const cols = ['#2e5f93', '#c79a3a', '#9c2b25', '#3f6b46'];
+  for (let i = 0; i < 5; i++) {
+    const sh = new Path2D();
+    sh.arc((i - 2) * s * 0.17, -s * 0.14, s * 0.06, 0, Math.PI * 2);
+    const ts = T(sh);
+    satin(ctx, ts, cols[i % cols.length], 0.3, 1.1, 1, 0.3);
+    outline(ctx, ts, 'rgba(35,28,20,0.85)', 1);
+  }
+  // mast and striped sail
+  const mast = P(-s * 0.015, -s * 0.15, s * 0.015, -s * 0.15, s * 0.015, -s * 0.85, -s * 0.015, -s * 0.85);
+  satin(ctx, T(mast), '#5a3a20', 1.57, 1, 1, 0.1);
+  const sail = new Path2D();
+  sail.moveTo(-s * 0.3, -s * 0.78);
+  sail.lineTo(s * 0.3, -s * 0.78);
+  sail.quadraticCurveTo(s * 0.36, -s * 0.5, s * 0.3, -s * 0.3);
+  sail.lineTo(-s * 0.3, -s * 0.3);
+  sail.quadraticCurveTo(-s * 0.24, -s * 0.5, -s * 0.3, -s * 0.78);
+  const tsail = T(sail);
+  satin(ctx, tsail, '#e4d6b3', 1.57, 1.3, 1.2, 0.15);
+  ctx.save();
+  ctx.clip(tsail);
+  for (let i = 0; i < 4; i += 2) {
+    const band = P(x - s * 0.4, y - s * 0.78 + i * s * 0.12, x + s * 0.4, y - s * 0.78 + i * s * 0.12, x + s * 0.4, y - s * 0.66 + i * s * 0.12, x - s * 0.4, y - s * 0.66 + i * s * 0.12);
+    satin(ctx, band, '#9c2b25', 1.57, 1.2, 1.1, 0.15);
+  }
+  ctx.restore();
+  outline(ctx, tsail, 'rgba(35,28,20,0.85)', 1.2);
 }
