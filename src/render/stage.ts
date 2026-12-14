@@ -49,7 +49,6 @@ export class Stage {
 
   constructor(host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, LITE ? 1.25 : 1.5));
     this.renderer.setSize(host.clientWidth, host.clientHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -112,7 +111,11 @@ export class Stage {
     const ext = this.renderer.extensions;
     const floatOk = this.renderer.capabilities.isWebGL2 && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
     this.lite = LITE || !floatOk;
-    this.composer = new EffectComposer(this.renderer, this.lite ? { frameBufferType: THREE.UnsignedByteType, multisampling: 0 } : { frameBufferType: THREE.HalfFloatType, multisampling: 4 });
+    // 8-bit buffers and SMAA everywhere: half-float plus 4x multisampling cost 11 ms a frame on an Iris Xe at 1080p for no visible gain
+    this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.UnsignedByteType, multisampling: 0 });
+    // the shadow map is redrawn every other frame (see render)
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new BloomEffect({ intensity: 0.7, luminanceThreshold: 0.72, luminanceSmoothing: 0.25, mipmapBlur: true, radius: 0.7 });
     this.tilt = new TiltShiftEffect({ offset: 0.0, rotation: 0, focusArea: 0.7, feather: 0.3, kernelSize: 3 });
@@ -223,9 +226,17 @@ export class Stage {
     }
   }
 
+  /** Pixels drawn are chosen from a budget in device pixels, so a Retina or 4K screen never multiplies the GPU cost. */
+  private pixelRatio(w: number, h: number) {
+    const budget = 1920 * 1080 * (this.lite ? 0.8 : 1);
+    const scale = { high: 1, medium: 0.85, low: 0.7 }[this.quality];
+    return Math.min(window.devicePixelRatio, Math.sqrt(budget / Math.max(1, w * h))) * scale;
+  }
+
   resize(host: HTMLElement) {
     const w = host.clientWidth;
     const h = host.clientHeight;
+    this.renderer.setPixelRatio(this.pixelRatio(w, h));
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
@@ -239,8 +250,6 @@ export class Stage {
 
   setQuality(q: Quality) {
     this.quality = q;
-    const dpr = window.devicePixelRatio;
-    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, this.lite ? 1.25 : 1.5) : q === 'medium' ? Math.min(dpr, 1.1) : 0.85);
     this.tilt.blendMode.opacity.value = q === 'low' ? 0 : 1;
     this.lamp.shadow.mapSize.set(q === 'low' ? 1024 : 2048, q === 'low' ? 1024 : 2048);
     this.lamp.shadow.map?.dispose();
@@ -354,6 +363,8 @@ export class Stage {
     this.pauseFx.bc.contrast = -0.05 * this.pauseAmt;
     this.pauseFx.hs.saturation = -0.55 * this.pauseAmt;
     this.vignette.darkness = 0.62 + 0.22 * this.pauseAmt;
+    if ((this.frameNo = (this.frameNo + 1) % 2) === 0) this.renderer.shadowMap.needsUpdate = true;
     this.composer.render(dt);
   }
+  private frameNo = 0;
 }
