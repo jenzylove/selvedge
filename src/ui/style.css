@@ -232,3 +232,14 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .count b { font-weight: 400; font-size: 64px; vertical-align: -6px; margin-right: 8px; -webkit-text-stroke: 1.5px rgba(255,240,205,0.9); }
 .count.them b { color: var(--madder-hi); }
 .count.me b { color: var(--woad-hi); }
+
+.credit {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  opacity: 0.55;
+}

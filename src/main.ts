@@ -94,7 +94,7 @@ function title() {
   const hasRun = campaign.index > 0;
   menu.show({
     transparent: true,
-    html: `${stitchedTitle('Selvedge')}<p class="tagline">A war fought with embroidered armies, tied to your spool by thread.</p>`,
+    html: `${stitchedTitle('Selvedge')}<p class="tagline">A war fought with embroidered armies, tied to your spool by thread.</p><p class="credit">Panels woven with fal. Voices by ElevenLabs.</p>`,
     buttons: [
       { label: hasRun ? `Continue the campaign (${campaign.index + 1} of 8)` : 'Begin the campaign', onClick: () => startCampaign() },
       ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = freshCampaign()), store.set('campaign', campaign), startCampaign()) }] : []),
@@ -214,6 +214,8 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
         store.set(`panel.${idx}`, img);
         const el = document.querySelector<HTMLImageElement>(`img.woven[data-i="${idx}"]`);
         if (el) el.src = img;
+        const k = document.querySelector<HTMLElement>(`p.kept[data-k="${idx}"]`);
+        if (k) k.textContent = 'Woven into your tapestry by fal.';
       });
     }
     campaign.index = Math.min(CAMPAIGN.length, campaign.index + 1);
@@ -239,7 +241,7 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
   menu.show({
     heading: r.won ? (last ? 'The tapestry is finished' : 'Victory') : 'Defeat',
     text: `${panel.name}, ${mins}:${secs}. ${r.won ? (r.reason === 'root' ? 'You cut their root thread.' : 'You held all three holdings.') : r.reason === 'root' ? 'They cut your root thread.' : 'They held all three holdings.'}`,
-    html: (woven ? `<div class="woven-wrap"><img class="woven" data-i="${panel.index}" src="${woven}" alt="${panel.name}, woven"><p class="kept">Woven into your tapestry${canWeave() ? '. The weavers are finishing it.' : '.'}</p></div>` : '') + stats + dailyLine,
+    html: (woven ? `<div class="woven-wrap"><img class="woven" data-i="${panel.index}" src="${woven}" alt="${panel.name}, woven"><p class="kept" data-k="${panel.index}">Woven into your tapestry${canWeave() ? '. The weavers at fal are finishing it.' : '.'}</p></div>` : '') + stats + dailyLine,
     buttons: [
       ...(inCampaign && r.won && !last ? [{ label: 'Choose a gift for the next panel', onClick: () => giftMenu() }] : []),
       ...(last ? [{ label: 'Unroll the whole tapestry', onClick: () => tapestryView() }] : []),
