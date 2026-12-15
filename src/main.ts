@@ -175,7 +175,7 @@ function startBattle(panel: PanelDef, inCampaign: boolean, daily = 0) {
   swapTo(() => {
     stage.intro = 1;
     stage.resetView();
-    const lesson = inCampaign && !!panel.tutorial;
+    const lesson = inCampaign && !!panel.tutorial && !localStorage.getItem('selvedge.lessonDone'); // the lesson runs once; a retry is a real fight
     const mods: [ReturnType<typeof defaultMods>, ReturnType<typeof defaultMods>] = inCampaign
       ? [modsFrom(campaign.upgrades), rivalMods(panel.general, panel.index, campaign.upgrades)]
       : [defaultMods(), rivalMods(panel.general, panel.index, [])];
@@ -245,7 +245,7 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
     text: `${panel.name}, ${mins}:${secs}. ${r.won ? (r.reason === 'root' ? 'You cut their root thread.' : 'You held all three holdings.') : r.reason === 'root' ? 'They cut your root thread.' : 'They held all three holdings.'}`,
     html: (woven ? `<div class="woven-wrap"><img class="woven" data-i="${panel.index}" src="${woven}" alt="${panel.name}, woven"><p class="kept" data-k="${panel.index}">Woven into your tapestry${canWeave() ? '. The weavers at fal are finishing it.' : '.'}</p></div>` : '') + stats + dailyLine,
     buttons: [
-      ...(inCampaign && r.won && !last ? [{ label: 'Choose a gift for the next panel', onClick: () => giftMenu() }] : []),
+      ...(inCampaign && r.won && !last ? [{ label: 'Next battle', onClick: () => giftMenu() }] : []),
       ...(last ? [{ label: 'Unroll the whole tapestry', onClick: () => tapestryView() }] : []),
       ...(!r.won || daily ? [{ label: 'Fight it again', onClick: () => startBattle(panel, inCampaign, daily) }] : []),
       { label: 'Back to the title', onClick: () => title() },

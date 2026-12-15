@@ -281,6 +281,7 @@ export class Lesson {
   finish() {
     if (this.step === 'done') return;
     this.step = 'done';
+    localStorage.setItem('selvedge.lessonDone', '1');
     const b = this.b;
     b.world.mods[FOE].speedMul = 1;
     b.general.enabled = true;
