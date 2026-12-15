@@ -338,6 +338,14 @@ export function weavePanel(panel: PanelDef, rec: BattleRecord | null, w = 960, h
   return cv;
 }
 
+/** Where the battle field sits inside a w x h panel, under the inscription band and inside the border. */
+export function fieldRect(w: number, h: number) {
+  const B = Math.round(h * 0.075);
+  const top = Math.round(h * 0.1);
+  const my = top + B * 0.4;
+  return { x: B, y: my, w: w - B * 2, h: h - my - B * 1.15 };
+}
+
 /** A panel as a small JPEG for keeping between visits. */
 export function panelDataUrl(panel: PanelDef, rec: BattleRecord, w = 768, h = 480) {
   return weavePanel(panel, rec, w, h).toDataURL('image/jpeg', 0.82);
