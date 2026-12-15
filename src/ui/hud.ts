@@ -164,8 +164,7 @@ export class Hud {
       cls = `holdtimer on s${s}`;
       text = `${s === me ? 'You hold' : 'They hold'} ${w.holdingsOwned(s) === 3 ? 'all three' : 'two'} · ${Math.ceil(left)}s to win`;
     } else if (this.lesson) {
-      cls = 'holdtimer';
-      text = '';
+      text = 'To win: hold all 3 gold holdings, or cut their thread at their spool';
     } else if (w.time < ROOT_WARD) {
       text = `Cut their spool’s thread, or hold all 3 <span class="soon">· wins count in ${Math.ceil(ROOT_WARD - w.time)}s</span>`;
     } else text = w.time >= LATE_HOLD ? 'Cut their spool’s thread, or hold 2 of 3' : 'Cut their spool’s thread, or hold all 3';

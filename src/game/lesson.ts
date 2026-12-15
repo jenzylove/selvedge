@@ -66,7 +66,7 @@ export class Lesson {
     b.hud.lesson = true;
     b.hud.onSkip = () => this.finish();
     b.hud.showSkip(true);
-    this.say('Their raiders are marching on your spool.');
+    this.say('You and the Weaver each pull soldiers out on thread. Win by holding all three gold holdings. First, their raiders are coming for your spool.');
   }
 
   private say(text: string) {
