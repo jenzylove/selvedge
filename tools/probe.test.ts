@@ -16,7 +16,9 @@ const VARIANTS: Record<string, (g: General) => void> = {
 
 it('probe', () => {
   const rows: string[] = [];
+  const only = process.env.PROBE_ONLY?.split(',');
   for (const [name, apply] of Object.entries(VARIANTS)) {
+    if (only && !only.includes(name)) continue;
     let w0 = 0, w1 = 0, draw = 0, unr = 0, root = 0;
     for (const panel of CAMPAIGN) for (let s = 0; s < SEEDS; s++) {
       for (const side of [0, 1] as const) {
@@ -34,5 +36,5 @@ it('probe', () => {
     rows.push(`${name.padEnd(8)} handicapped side won ${(100 * w1 / n).toFixed(0)}%  lost ${(100 * w0 / n).toFixed(0)}%  draw ${(100 * draw / n).toFixed(0)}%  root cut wins ${(100 * root / Math.max(1, n - draw)).toFixed(0)}%  avg unravel ${(unr / n).toFixed(0)}  (n=${n})`);
     console.log(rows[rows.length - 1]);
   }
-  writeFileSync('tools/probe-result.txt', rows.join('\n') + '\n');
+  writeFileSync(process.env.PROBE_OUT ?? 'tools/probe-result.txt', rows.join('\n') + '\n');
 }, 3_600_000);

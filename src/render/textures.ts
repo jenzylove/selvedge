@@ -221,7 +221,7 @@ export function paintCloth(panel: PanelDef, pxPerSpan = 44): HTMLCanvasElement {
   return c;
 }
 
-function drawTree(ctx: Ctx, x: number, y: number, s: number) {
+function drawTreeRaw(ctx: Ctx, x: number, y: number, s: number) {
   const trunk = new Path2D();
   trunk.rect(x - s * 0.06, y - s * 0.15, s * 0.12, s * 0.45);
   satin(ctx, trunk, '#6b4a2a', 0, 1.2, 1.2, 0.1);
@@ -280,7 +280,7 @@ function drawBands(ctx: Ctx, W: number, H: number, S: number, oy: number, panel:
   ctx.restore();
 }
 
-function drawBird(ctx: Ctx, x: number, y: number, s: number, color: string, flip: boolean) {
+function drawBirdRaw(ctx: Ctx, x: number, y: number, s: number, color: string, flip: boolean) {
   ctx.save();
   ctx.translate(x, y);
   if (flip) ctx.scale(-1, 1);
@@ -309,7 +309,7 @@ function drawBird(ctx: Ctx, x: number, y: number, s: number, color: string, flip
   outline(ctx, tw, 'rgba(35,28,20,0.8)', 1.2);
 }
 
-function drawBeast(ctx: Ctx, x: number, y: number, s: number, color: string, flip: boolean) {
+function drawBeastRaw(ctx: Ctx, x: number, y: number, s: number, color: string, flip: boolean) {
   const m = new DOMMatrix().translate(x, y).scale(flip ? -1 : 1, 1);
   const p = new Path2D();
   p.moveTo(-s * 0.45, -s * 0.05);
@@ -936,4 +936,34 @@ function drawShip(ctx: Ctx, x: number, y: number, s: number, flip: boolean) {
   }
   ctx.restore();
   outline(ctx, tsail, 'rgba(35,28,20,0.85)', 1.2);
+}
+
+// ---------------------------------------------------------------- stamps
+// Satin stitching every tree, bird and beast by hand cost seconds at boot. Each motif is stitched once per
+// look and size step, then stamped: the woods and borders look the same and paint in a fraction of the time.
+const stamps = new Map<string, HTMLCanvasElement>();
+function stamp(ctx: Ctx, key: string, x: number, y: number, half: number, draw: (c: Ctx, cx: number, cy: number) => void) {
+  let c = stamps.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = c.height = Math.ceil(half * 2);
+    draw(c.getContext('2d')!, half, half);
+    stamps.set(key, c);
+  }
+  ctx.drawImage(c, x - half, y - half);
+}
+const step = (s: number) => Math.max(4, Math.round(s / 4) * 4); // sizes within 4px share a stamp
+
+function drawTree(ctx: Ctx, x: number, y: number, s: number) {
+  const q = step(s);
+  const v = Math.floor(rand() * 6);
+  stamp(ctx, `t${q}.${v}`, x, y - q * 0.25, q * 0.62, (c, cx, cy) => drawTreeRaw(c, cx, cy + q * 0.25, q));
+}
+function drawBird(ctx: Ctx, x: number, y: number, s: number, color: string, flip: boolean) {
+  const q = step(s);
+  stamp(ctx, `b${q}${color}${flip}`, x, y, q * 0.75, (c, cx, cy) => drawBirdRaw(c, cx, cy, q, color, flip));
+}
+function drawBeast(ctx: Ctx, x: number, y: number, s: number, color: string, flip: boolean) {
+  const q = step(s);
+  stamp(ctx, `e${q}${color}${flip}`, x, y, q * 0.75, (c, cx, cy) => drawBeastRaw(c, cx, cy, q, color, flip));
 }
