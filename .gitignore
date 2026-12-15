@@ -7,3 +7,4 @@ dist
 dbg/
 vitest.dbg.config.ts
 dist-artifact
+.opengame/
