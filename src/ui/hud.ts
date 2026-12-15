@@ -262,7 +262,7 @@ export class Hud {
     const t = el('div', `toast${side >= 0 ? ` s${side}` : ''}`);
     t.textContent = text;
     this.toastBox.prepend(t);
-    while (this.toastBox.children.length > 3) this.toastBox.lastElementChild!.remove();
+    while (this.toastBox.children.length > 2) this.toastBox.lastElementChild!.remove();
     setTimeout(() => t.remove(), 4100);
   }
 

@@ -78,7 +78,7 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 
 /* ---------- toasts, banners, prompts ---------- */
 .toasts { position: absolute; left: 20px; bottom: 80px; display: flex; flex-direction: column-reverse; gap: 6px; }
-.toast { padding: 6px 12px; border-radius: 4px; background: rgba(20,14,10,0.82); font-size: 16px; animation: toastIn 0.25s ease-out, toastOut 0.6s ease-in 3.4s forwards; border-left: 3px solid var(--gold); }
+.toast { max-width: 380px; padding: 5px 11px; border-radius: 4px; background: rgba(20,14,10,0.72); font-size: 15px; animation: toastIn 0.25s ease-out, toastOut 0.6s ease-in 3.4s forwards; border-left: 3px solid var(--gold); }
 .toast.s0 { border-left-color: var(--woad-hi); }
 .toast.s1 { border-left-color: var(--madder-hi); }
 @keyframes toastIn { from { transform: translateX(-20px); opacity: 0; } }
