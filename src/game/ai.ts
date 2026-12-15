@@ -239,10 +239,10 @@ export class General {
           }
         }
       }
-      // knot our line just upstream of where they'll cut
-      if (!nearRoot && thread >= w.mods[me].knotCost) {
-        const k = Math.max(1, Math.floor(l.target.s) - 1);
-        if (!mine.knots.includes(k) && k < mine.laid && this.since(`knot${mine.id}`) > 5) acts.push({ kind: 'knot', pos: mine.pts[k], score: downstream * 1.4 * P.knotW + noise(), why: 'knot against a snip', key: `knot${mine.id}` });
+      // knot our line just past where they'll cut: a knot keeps everything beyond it
+      if (!nearRoot && downstream > 0 && thread >= w.mods[me].knotCost) {
+        const k = Math.ceil(l.target.s) + 1;
+        if (k < mine.pts.length - 1 && !mine.knots.includes(k) && k < mine.laid && this.since(`knot${mine.id}`) > 5) acts.push({ kind: 'knot', pos: mine.pts[k], score: downstream * 1.4 * P.knotW + noise(), why: 'knot against a snip', key: `knot${mine.id}` });
       }
     }
 

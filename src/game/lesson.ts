@@ -134,7 +134,7 @@ export class Lesson {
     if (this.step === 'knot' && e.type === 'knot' && e.side === ME) {
       this.go('march');
       this.asked = this.b.paused;
-      this.say(this.b.paused ? (TOUCH ? 'Tap <b>Play</b> to march.' : 'Press <b>Space</b> to march.') : 'Knotted. A cut behind it stops at the knot.');
+      this.say(this.b.paused ? (TOUCH ? 'Tap <b>Play</b> to march.' : 'Press <b>Space</b> to march.') : 'Knotted. If they cut nearer your spool, the thread past the knot holds.');
     }
     if (this.step === 'cross' && e.type === 'cross' && e.side === ME) {
       this.b.togglePause(false);

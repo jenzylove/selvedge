@@ -94,7 +94,7 @@ export class Hud {
       tray.append(c);
       this.cards.set(k, c);
     });
-    const knot = el('div', 'card tool clickable', `<span class="ico">${KNOT_ICON}</span><span class="t">Knot</span><span class="key">K</span><div class="d">Tap one of your lines to tie a knot. A cut behind it stops there.<br><i>8 thread</i></div>`);
+    const knot = el('div', 'card tool clickable', `<span class="ico">${KNOT_ICON}</span><span class="t">Knot</span><span class="key">K</span><div class="d">Tap one of your lines to tie a knot. A cut nearer your spool unravels only up to it.<br><i>8 thread</i></div>`);
     knot.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.onTool?.('knot');
