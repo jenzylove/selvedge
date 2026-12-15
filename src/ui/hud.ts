@@ -176,8 +176,8 @@ export class Hud {
     if (this.coachAt) {
       const r = this.coachEl.getBoundingClientRect();
       const x = Math.max(r.width / 2 + 8, Math.min(innerWidth - r.width / 2 - 8, this.coachAt.x));
-      const below = this.coachAt.y - r.height - 26 < 90;
-      const y = below ? this.coachAt.y + 30 : this.coachAt.y - 26;
+      const below = this.coachAt.y - r.height - 56 < 90;
+      const y = below ? this.coachAt.y + 44 : this.coachAt.y - 56; // clear of the soldiers standing on the spot
       this.coachEl.classList.toggle('below', below);
       this.coachEl.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, ${below ? '0' : '-100%'})`;
       this.coachEl.style.setProperty('--arrow', `${Math.round(this.coachAt.x - x)}px`);

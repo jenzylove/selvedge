@@ -429,6 +429,10 @@ export class Battle {
           if (this.unravels.length < 80) this.unravels.push({ side: e.side, pts: e.pts.map((p) => ({ ...p })) });
           unravelled[e.side] += e.lost;
           if (e.by === ME && !this.opts.demo) platform.unlock('first_snip');
+          if (e.side === ME && e.by !== ME && !this.opts.demo && !localStorage.getItem('selvedge.knotTip')) {
+            localStorage.setItem('selvedge.knotTip', '1');
+            this.hud.toast('They cut your thread, so everything past the cut unravelled. Press K and click your thread to tie a knot: a cut then only takes the thread past the knot.');
+          }
           cutAt[e.side] ??= { ...e.pts[0] };
           waveEnd[e.side] = Math.max(waveEnd[e.side], wave.delay + wave.runs);
           break;

@@ -28,6 +28,7 @@ hud.show(false);
 const menu = new Menu(document.body);
 const fade = document.createElement('div');
 fade.className = 'fade';
+fade.innerHTML = '<p>Weaving the cloth</p>';
 document.body.append(fade);
 
 const LEVELS = ['Gentle', 'Even', 'Sharp'] as const;
@@ -74,7 +75,7 @@ function swapTo(make: () => void) {
     make();
     // the cloth stays behind the fade until its shaders are ready, so the first frames are smooth
     stage.warmUp().then(() => fade.classList.remove('on'));
-  }, 700);
+  }, 350);
 }
 
 function startDemo() {

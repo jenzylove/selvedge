@@ -505,7 +505,15 @@ export const ATLAS_ROWS = 3; // wool, silk, gold
 export const FRAMES = { walk0: 0, walk1: 1, stand: 2, fight: 3 } as const;
 export const KIND_ROW: Record<Kind, number> = { wool: 0, silk: 1, gold: 2 };
 
+let atlasCache: HTMLCanvasElement | null = null;
+/** The atlas never changes, so it is stitched once and each battle gets a fresh texture of it. */
 export function soldierAtlas(): { texture: THREE.Texture; canvas: HTMLCanvasElement } {
+  if (atlasCache) return { texture: finish(atlasCache, true, 4), canvas: atlasCache };
+  atlasCache = stitchAtlas();
+  return { texture: finish(atlasCache, true, 4), canvas: atlasCache };
+}
+
+function stitchAtlas(): HTMLCanvasElement {
   reseed(2024);
   const C = ATLAS_CELL;
   const c = makeCanvas(C * ATLAS_COLS, C * ATLAS_ROWS);
@@ -524,7 +532,7 @@ export function soldierAtlas(): { texture: THREE.Texture; canvas: HTMLCanvasElem
         else drawFootman(ctx, C, side, kind, f);
         ctx.restore();
       }
-  return { texture: finish(c, true, 4), canvas: c };
+  return c;
 }
 
 function P(...pts: number[]): Path2D {

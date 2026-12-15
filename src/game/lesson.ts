@@ -133,8 +133,9 @@ export class Lesson {
     }
     if (this.step === 'route' && e.type === 'route' && e.side === ME) {
       this.mine = e.lineId;
-      this.go('knot');
-      this.say(TOUCH ? 'Tap <b>Knot</b>, then tap your line here.' : 'Press <b>K</b>, then click your line here.');
+      this.go('march');
+      this.asked = this.b.paused;
+      this.say(this.b.paused ? (TOUCH ? 'Tap <b>Play</b> to march.' : 'Press <b>Space</b> to march.') : 'Your footmen march for the holding.');
     }
     if (this.step === 'knot' && e.type === 'knot' && e.side === ME) {
       this.go('march');
@@ -196,7 +197,7 @@ export class Lesson {
         if (this.stepT > 10) this.finish();
         else if (this.b.paused) {
           this.go('route');
-          this.say('Drag from your spool to this gold holding.');
+          this.say('Holdings win battles. Drag from your spool to this gold holding.');
         }
         break;
       case 'route': {
