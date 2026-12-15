@@ -126,6 +126,11 @@ export class Lesson {
       this.go('snipped');
       this.say('Cut! Everything beyond it unravels.');
     }
+    // playing on your own before the lesson asks: end it and wake the Weaver
+    if ((this.step === 'snipped' || this.step === 'pause') && e.type === 'route' && e.side === ME) {
+      this.finish();
+      return;
+    }
     if (this.step === 'route' && e.type === 'route' && e.side === ME) {
       this.mine = e.lineId;
       this.go('knot');
@@ -188,7 +193,8 @@ export class Lesson {
         }
         break;
       case 'pause':
-        if (this.b.paused) {
+        if (this.stepT > 10) this.finish();
+        else if (this.b.paused) {
           this.go('route');
           this.say('Drag from your spool to this gold holding.');
         }
