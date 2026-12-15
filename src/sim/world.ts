@@ -684,6 +684,7 @@ export class World {
           this.removeLine(line);
         } else {
           line.pts = line.pts.slice(0, keep + 1);
+          line.knots = line.knots.filter((k) => k < keep); // knots on thread that wound back go with it
           line.laid = keep;
           line.target = null;
           line.version++;

@@ -94,6 +94,19 @@ describe('cutting', () => {
     expect(w.soldiersOf(survivor.id).length).toBe(n); // column was at the tip, beyond the knot
   });
 
+  it('a knot on thread that winds back goes with it', () => {
+    const w = new World(flat);
+    w.sides[0].thread = 100;
+    const r = w.commitRoute(w.planRoute(0, 'wool', [{ x: 1.2, y: 18 }, { x: 31.2, y: 18 }], { smooth: false }))!;
+    run(w, 2);
+    w.sides[0].thread = 50;
+    expect(w.tieKnot(0, r.pts[25])).toBe(true); // on the planned part, ahead of the column
+    w.soldiers = w.soldiers.filter((x) => x.lineId !== r.id); // the column dies on the way
+    run(w, 1);
+    expect(r.pts.length).toBeLessThan(26);
+    for (const k of r.knots) expect(r.pts[k]).toBeDefined();
+  });
+
   it('gold cuts through knots', () => {
     const w = new World(flat);
     w.sides[1].thread = 120;
