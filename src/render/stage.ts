@@ -339,7 +339,26 @@ export class Stage {
 
   // ---------------------------------------------------------------- frame
 
+  private warming = false;
+  /**
+   * Compile every shader the scene needs in parallel, without freezing the page, before it is drawn.
+   * Drawing first would compile them one by one on the main thread, a stall of seconds on a cold load.
+   */
+  warmUp(): Promise<void> {
+    this.warming = true;
+    const done = () => {
+      this.warming = false;
+    };
+    const compile = this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    const cap = new Promise((r) => setTimeout(r, 6000));
+    return Promise.race([compile, cap]).then(done);
+  }
+  get ready() {
+    return !this.warming;
+  }
+
   render(dt: number, t: number) {
+    if (this.warming) return;
     this.placeCamera(dt);
     const flick = 1 + Math.sin(t * 11.3) * 0.04 + Math.sin(t * 17.7) * 0.03 + (Math.random() - 0.5) * 0.04;
     this.flame.intensity = 60 * flick;

@@ -72,7 +72,8 @@ function swapTo(make: () => void) {
     battle?.dispose();
     battle = null;
     make();
-    fade.classList.remove('on');
+    // the cloth stays behind the fade until its shaders are ready, so the first frames are smooth
+    stage.warmUp().then(() => fade.classList.remove('on'));
   }, 700);
 }
 
@@ -376,9 +377,9 @@ function frame(now: number) {
   t += dt;
   watchFrames(raw);
   if (stage.intro < 1 && battle?.opts.demo) stage.intro = Math.min(1, stage.intro + dt * 0.18);
-  battle?.update(dt);
+  if (stage.ready) battle?.update(dt); // no battle runs unseen behind the fade
   stage.render(dt, t);
-  platform.ready();
+  if (stage.ready) platform.ready();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
