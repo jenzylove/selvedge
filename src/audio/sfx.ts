@@ -487,6 +487,20 @@ class Sfx {
     } catch {
       this.files = null;
     }
+    // the snip and the unravel must sound on the frame they happen: decode them now, not on first use
+    for (const key of Object.keys(this.files ?? {})) if (key.startsWith('sfx-')) this.load(this.files![key][0]);
+  }
+
+  private load(name: string) {
+    let p = this.fileCache.get(name);
+    if (!p) {
+      p = fetch(`${import.meta.env.BASE_URL}voice/${name}`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((b) => this.ctx!.decodeAudioData(b))
+        .catch(() => null);
+      this.fileCache.set(name, p);
+    }
+    return p;
   }
 
   hasFile(key: string) {
@@ -499,14 +513,7 @@ class Sfx {
     const list = this.files?.[key];
     if (!list?.length) return false;
     const name = list[Math.floor(Math.random() * list.length)];
-    let p = this.fileCache.get(name);
-    if (!p) {
-      p = fetch(`${import.meta.env.BASE_URL}voice/${name}`)
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
-        .then((b) => this.ctx!.decodeAudioData(b))
-        .catch(() => null);
-      this.fileCache.set(name, p);
-    }
+    const p = this.load(name);
     void p.then((buf) => {
       if (!buf || !this.ctx) return;
       const s = this.ctx.createBufferSource();

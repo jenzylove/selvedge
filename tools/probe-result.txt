@@ -1,0 +1,4 @@
+control  handicapped side won 48%  lost 48%  draw 3%  root cut wins 35%  avg unravel 123  (n=64)
+noKnots  handicapped side won 42%  lost 56%  draw 2%  root cut wins 30%  avg unravel 127  (n=64)
+noSnips  handicapped side won 27%  lost 67%  draw 6%  root cut wins 32%  avg unravel 99  (n=64)
+noOver   handicapped side won 31%  lost 67%  draw 2%  root cut wins 32%  avg unravel 90  (n=64)

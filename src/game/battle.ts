@@ -13,6 +13,7 @@ import { General } from './ai';
 import { Lesson } from './lesson';
 import { Zips } from './zips';
 import { platform } from '../platform';
+import { narrKey } from './narration';
 import { sfx } from '../audio/sfx';
 import { TAUNTS, tauntKey, type TauntEvent } from './taunts';
 
@@ -36,6 +37,8 @@ export interface BattleOpts {
   demo?: boolean;
   /** run the guided first battle (River Ford, campaign only) */
   lesson?: boolean;
+  /** the narrator's opening line for this panel (campaign and daily) */
+  narrate?: string;
 }
 
 const ME: Side = 0;
@@ -77,6 +80,7 @@ export class Battle {
   unravels: { side: Side; pts: Vec2[] }[] = [];
   private tauntAt = -99;
   private saidStart = false;
+  private saidNarr = false;
   private saidHalf = [false, false];
 
   constructor(public stage: Stage, public hud: Hud, public opts: BattleOpts) {
@@ -363,7 +367,12 @@ export class Battle {
     if (!this.opts.demo && !this.ended) {
       const ht = this.world.holdTimer;
       sfx.tension += (Math.min(1, Math.max(ht[0], ht[1]) / 30) - sfx.tension) * Math.min(1, dt * 2);
-      if (!this.saidStart && this.t > 2.5 && (!this.lesson || this.lesson.step === 'done')) {
+      if (!this.saidNarr && this.opts.narrate && this.t > 0.8) {
+        this.saidNarr = true;
+        sfx.file(narrKey(this.opts.narrate), 0.95);
+      }
+      // the rival speaks after the narrator has finished
+      if (!this.saidStart && this.t > (this.opts.narrate ? 6.5 : 2.5) && (!this.lesson || this.lesson.step === 'done')) {
         this.saidStart = true;
         this.taunt('start');
       }

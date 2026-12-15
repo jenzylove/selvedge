@@ -17,6 +17,7 @@ import { Rng } from './sim/rng';
 import { panelDataUrl, recordOf, weavePanel } from './ui/tapestry';
 import { canWeave, falWeave } from './game/weave';
 import { sfx } from './audio/sfx';
+import { narrKey } from './game/narration';
 platform.onHostMute((m) => sfx.setHostSilent(m));
 platform.onPause((p) => sfx.setHostSilent(p || platform.hostMuted));
 
@@ -176,7 +177,8 @@ function startBattle(panel: PanelDef, inCampaign: boolean, daily = 0) {
     const mods: [ReturnType<typeof defaultMods>, ReturnType<typeof defaultMods>] = inCampaign
       ? [modsFrom(campaign.upgrades), rivalMods(panel.general, panel.index, campaign.upgrades)]
       : [defaultMods(), rivalMods(panel.general, panel.index, [])];
-    battle = new Battle(stage, hud, { panel, level, lesson, mods, onEnd: (r) => result(r, panel, inCampaign, daily) });
+    const narrate = inCampaign ? panel.id : daily ? 'daily' : undefined;
+    battle = new Battle(stage, hud, { panel, level, lesson, mods, narrate, onEnd: (r) => result(r, panel, inCampaign, daily) });
     if (!lesson) {
       hud.banner(`${panel.name}`, panel.index >= 0 ? `Panel ${panel.index + 1} of 8 &middot; against ${GENERAL_NAMES[panel.general]}` : `Against ${GENERAL_NAMES[panel.general]}`);
       setTimeout(() => hud.banner(null), 2600);
@@ -218,6 +220,7 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
     store.set('campaign', campaign);
     if (campaign.index >= CAMPAIGN.length) {
       platform.unlock('whole_tapestry');
+      setTimeout(() => sfx.file(narrKey('ending'), 0.95), 1200);
       const total = CAMPAIGN.reduce((a, _, i) => a + (campaign.won[i]?.time ?? 0), 0);
       if (total > 0) platform.campaignTime(total);
     }

@@ -1,1 +1,152 @@
-{}
+{
+ "weaver-start-0": [
+  "weaver-start-0.mp3"
+ ],
+ "weaver-start-1": [
+  "weaver-start-1.mp3"
+ ],
+ "weaver-cutYou-0": [
+  "weaver-cutYou-0.mp3"
+ ],
+ "weaver-cutYou-1": [
+  "weaver-cutYou-1.mp3"
+ ],
+ "weaver-cutThem-0": [
+  "weaver-cutThem-0.mp3"
+ ],
+ "weaver-cutThem-1": [
+  "weaver-cutThem-1.mp3"
+ ],
+ "weaver-holding-0": [
+  "weaver-holding-0.mp3"
+ ],
+ "weaver-holding-1": [
+  "weaver-holding-1.mp3"
+ ],
+ "weaver-winning-0": [
+  "weaver-winning-0.mp3"
+ ],
+ "weaver-losing-0": [
+  "weaver-losing-0.mp3"
+ ],
+ "cutter-start-0": [
+  "cutter-start-0.mp3"
+ ],
+ "cutter-start-1": [
+  "cutter-start-1.mp3"
+ ],
+ "cutter-cutYou-0": [
+  "cutter-cutYou-0.mp3"
+ ],
+ "cutter-cutYou-1": [
+  "cutter-cutYou-1.mp3"
+ ],
+ "cutter-cutThem-0": [
+  "cutter-cutThem-0.mp3"
+ ],
+ "cutter-cutThem-1": [
+  "cutter-cutThem-1.mp3"
+ ],
+ "cutter-holding-0": [
+  "cutter-holding-0.mp3"
+ ],
+ "cutter-winning-0": [
+  "cutter-winning-0.mp3"
+ ],
+ "cutter-losing-0": [
+  "cutter-losing-0.mp3"
+ ],
+ "queen-start-0": [
+  "queen-start-0.mp3"
+ ],
+ "queen-start-1": [
+  "queen-start-1.mp3"
+ ],
+ "queen-cutYou-0": [
+  "queen-cutYou-0.mp3"
+ ],
+ "queen-cutYou-1": [
+  "queen-cutYou-1.mp3"
+ ],
+ "queen-cutThem-0": [
+  "queen-cutThem-0.mp3"
+ ],
+ "queen-cutThem-1": [
+  "queen-cutThem-1.mp3"
+ ],
+ "queen-holding-0": [
+  "queen-holding-0.mp3"
+ ],
+ "queen-winning-0": [
+  "queen-winning-0.mp3"
+ ],
+ "queen-losing-0": [
+  "queen-losing-0.mp3"
+ ],
+ "tailor-start-0": [
+  "tailor-start-0.mp3"
+ ],
+ "tailor-start-1": [
+  "tailor-start-1.mp3"
+ ],
+ "tailor-cutYou-0": [
+  "tailor-cutYou-0.mp3"
+ ],
+ "tailor-cutYou-1": [
+  "tailor-cutYou-1.mp3"
+ ],
+ "tailor-cutThem-0": [
+  "tailor-cutThem-0.mp3"
+ ],
+ "tailor-cutThem-1": [
+  "tailor-cutThem-1.mp3"
+ ],
+ "tailor-holding-0": [
+  "tailor-holding-0.mp3"
+ ],
+ "tailor-winning-0": [
+  "tailor-winning-0.mp3"
+ ],
+ "tailor-losing-0": [
+  "tailor-losing-0.mp3"
+ ],
+ "sfx-creak": [
+  "sfx-creak.mp3"
+ ],
+ "sfx-snip": [
+  "sfx-snip.mp3"
+ ],
+ "sfx-unravel": [
+  "sfx-unravel.mp3"
+ ],
+ "narr-river-ford": [
+  "narr-river-ford.mp3"
+ ],
+ "narr-mill": [
+  "narr-mill.mp3"
+ ],
+ "narr-hedge": [
+  "narr-hedge.mp3"
+ ],
+ "narr-marsh": [
+  "narr-marsh.mp3"
+ ],
+ "narr-golden-hill": [
+  "narr-golden-hill.mp3"
+ ],
+ "narr-bridges": [
+  "narr-bridges.mp3"
+ ],
+ "narr-broken-hem": [
+  "narr-broken-hem.mp3"
+ ],
+ "narr-last-selvedge": [
+  "narr-last-selvedge.mp3"
+ ],
+ "narr-daily": [
+  "narr-daily.mp3"
+ ],
+ "narr-ending": [
+  "narr-ending.mp3"
+ ]
+}

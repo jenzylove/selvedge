@@ -13,6 +13,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { TAUNTS, tauntKey } from '../src/game/taunts.ts';
+import { NARRATION, narrKey } from '../src/game/narration.ts';
 
 const KEY = process.env.ELEVENLABS_API_KEY;
 if (!KEY) {
@@ -27,6 +28,10 @@ const VOICES = {
   queen: process.env.VOICE_QUEEN || 'Xb7hH8MSUJpSbSDYk0k2',
   tailor: process.env.VOICE_TAILOR || 'onwK4e9ZLuTAKqWW03F9',
 };
+// a warm, unhurried storyteller for the panel openings and the ending
+const NARRATOR = process.env.VOICE_NARRATOR || 'JBFqnCBsd6RMkjVDRZzb';
+// ONLY=narration records just the narrator and keeps what is already in the manifest
+const ONLY = process.env.ONLY || '';
 const SFX = {
   'sfx-creak': ['An old wooden embroidery frame creaking under hands, close up, dry wood', 1.2],
   'sfx-snip': ['A single sharp snip of iron tailor shears cutting a thick thread, close up', 0.8],
@@ -53,7 +58,18 @@ async function anyVoice() {
 }
 
 await mkdir(OUT, { recursive: true });
-const manifest = {};
+let manifest = {};
+try {
+  manifest = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('manifest.json', OUT), 'utf8'));
+} catch {}
+for (const [id, text] of Object.entries(NARRATION)) {
+  const key = narrKey(id);
+  const audio = await post(`/text-to-speech/${NARRATOR}`, { text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.6, similarity_boost: 0.8, style: 0.3 } });
+  await writeFile(new URL(`${key}.mp3`, OUT), audio);
+  manifest[key] = [`${key}.mp3`];
+  console.log('wrote', key);
+}
+if (!ONLY) {
 for (const [general, events] of Object.entries(TAUNTS)) {
   for (const [event, lines] of Object.entries(events)) {
     for (let i = 0; i < lines.length; i++) {
@@ -81,6 +97,7 @@ for (const [key, [text, sec]] of Object.entries(SFX)) {
   } catch (e) {
     console.warn(`sound ${key} skipped: ${e.message.slice(0, 120)}`);
   }
+}
 }
 await writeFile(new URL('manifest.json', OUT), JSON.stringify(manifest, null, 1));
 console.log('Done. Commit public/voice and rebuild.');
