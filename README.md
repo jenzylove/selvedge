@@ -57,10 +57,12 @@ Each won panel is drawn by the game itself. With fal, the drawing is rewoven int
    ```
 If the server is down or slow, the game keeps its own drawing.
 
-### ElevenLabs (voices and three sounds)
+### ElevenLabs (voices, score and three sounds)
 
-All sound is made in the browser. With ElevenLabs, the rival generals speak their taunts aloud
-and the snip, unravel and frame creak get recorded layers.
+Without ElevenLabs, all sound is made in the browser. With it, the rival generals speak their taunts
+aloud, the snip, unravel and frame creak get recorded layers, and the score is two recorded pieces:
+a slow lute air for the menus and a war table march for battles, both made with ElevenLabs Music and
+cut into seamless loops (`tools/music.md` has the prompts and the loop cut).
 
 ```
 ELEVENLABS_API_KEY=your-key node tools/make-voices.mjs

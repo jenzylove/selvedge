@@ -98,11 +98,12 @@ function startDemo() {
 function title() {
   if (DEBUG && new URLSearchParams(location.search).has('nodemo')) return;
   stage.intro = 0;
+  sfx.scene('title');
   if (!battle || !battle.opts.demo) swapTo(startDemo);
   const hasRun = campaign.index > 0;
   menu.show({
     transparent: true,
-    html: `${stitchedTitle('Selvedge')}<p class="tagline">A war fought with embroidered armies, tied to your spool by thread.</p><p class="credit">Panels woven with fal. Voices by ElevenLabs.</p>`,
+    html: `${stitchedTitle('Selvedge')}<p class="tagline">A war fought with embroidered armies, tied to your spool by thread.</p><p class="credit">Panels woven with fal. Voices and score by ElevenLabs.</p>`,
     buttons: [
       { label: hasRun ? `Continue the campaign (${campaign.index + 1} of 8)` : 'Begin the campaign', onClick: () => startCampaign() },
       ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = freshCampaign()), store.set('campaign', campaign), startCampaign()) }] : []),
@@ -178,6 +179,7 @@ function startCampaign() {
 
 function startBattle(panel: PanelDef, inCampaign: boolean, daily = 0, practice = false) {
   menu.hide();
+  sfx.scene('battle');
   current = { inCampaign, daily };
   introOn = true;
   swapTo(() => {

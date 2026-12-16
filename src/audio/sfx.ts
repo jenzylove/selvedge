@@ -42,6 +42,9 @@ class Sfx {
   private melodyDeg = 4;
   tension = 0; // 0..1, raised while a hold timer runs
   private drone: { stop: () => void } | null = null;
+  /** the recorded score (ElevenLabs), looped; the synth drone plays only until it has loaded */
+  private bed: { src: AudioBufferSourceNode; g: GainNode; name: string } | null = null;
+  private bedWant: 'title' | 'battle' | null = null;
 
   setHostSilent(on: boolean) {
     this.hostSilent = on;
@@ -407,6 +410,40 @@ class Sfx {
     this.scoreOn = true;
     this.nextBeat = this.ctx.currentTime + 0.3;
     this.startDrone();
+    this.playBed();
+  }
+
+  /** Which piece of the score plays: the calm title air or the war table march. */
+  scene(name: 'title' | 'battle') {
+    this.bedWant = name;
+    this.playBed();
+  }
+
+  private playBed() {
+    const want = this.bedWant;
+    if (!this.ctx || !this.scoreOn || !want || this.bed?.name === want) return;
+    const list = this.files?.[`music-${want}`];
+    if (!list?.length) return;
+    void this.load(list[0]).then((buf) => {
+      if (!buf || !this.ctx || !this.scoreOn || this.bedWant !== want || this.bed?.name === want) return;
+      const c = this.ctx;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.9, c.currentTime + 2.5);
+      src.connect(g).connect(this.music.in);
+      src.start();
+      const old = this.bed;
+      if (old) {
+        old.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.7);
+        setTimeout(() => old.src.stop(), 4000);
+      }
+      this.bed = { src, g, name: want };
+      this.drone?.stop();
+      this.drone = null;
+    });
   }
 
   private startDrone() {
@@ -453,7 +490,7 @@ class Sfx {
       const at = this.nextBeat;
       const bar = this.step % 16;
       // a lute-like line wandering over D dorian, resting often
-      if (bar % 2 === 0 || Math.random() < 0.25 + this.tension * 0.4) {
+      if (!this.bed && (bar % 2 === 0 || Math.random() < 0.25 + this.tension * 0.4)) {
         if (Math.random() > 0.22) {
           const move = [-2, -1, -1, 1, 1, 2, 0, 3][Math.floor(Math.random() * 8)];
           this.melodyDeg = Math.max(0, Math.min(11, this.melodyDeg + move));
@@ -476,6 +513,12 @@ class Sfx {
     this.scoreOn = false;
     this.drone?.stop();
     this.drone = null;
+    if (this.bed && this.ctx) {
+      const old = this.bed;
+      old.g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.6);
+      setTimeout(() => old.src.stop(), 3000);
+    }
+    this.bed = null;
   }
 
   // ------------------------------------------------------------------ optional recordings
@@ -489,6 +532,7 @@ class Sfx {
     }
     // the snip and the unravel must sound on the frame they happen: decode them now, not on first use
     for (const key of Object.keys(this.files ?? {})) if (key.startsWith('sfx-')) this.load(this.files![key][0]);
+    this.playBed();
   }
 
   private load(name: string) {
