@@ -16,6 +16,7 @@ import { defaultMods } from './sim/world';
 import { Rng } from './sim/rng';
 import { fieldRect, panelDataUrl, recordOf, weavePanel } from './ui/tapestry';
 import { canWeave, falWeave } from './game/weave';
+import { giftIcon } from './ui/giftIcons';
 import { sfx } from './audio/sfx';
 import { narrKey } from './game/narration';
 import { faceoff } from './ui/faceoff';
@@ -325,7 +326,7 @@ function giftMenu() {
   const gifts: Upgrade[] = offer(campaign.upgrades, rng);
   const next = CAMPAIGN[campaign.index];
   const cards = gifts
-    .map((g, i) => `<button class="gift" data-i="${i}"><b>${g.name}</b><span>${g.text}</span></button>`)
+    .map((g, i) => `<button class="gift" data-i="${i}">${giftIcon(g.id)}<b>${g.name}</b><span>${g.text}</span></button>`)
     .join('');
   const kept = campaign.upgrades.map((id) => upgradeById(id)?.name).filter(Boolean);
   menu.show({

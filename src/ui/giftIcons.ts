@@ -1,0 +1,18 @@
+/** Embroidered emblems for the gifts between panels: flat laid wool with a dark stem stitch outline. */
+const R = '#b03a30', B = '#3a6ea5', Y = '#d9ad4a', G = '#7d8f5a', W = '#a8743e', L = '#efe2c4';
+const k = 'stroke="#3b2414" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+const st = 'fill="none" stroke="rgba(255,240,205,0.55)" stroke-width="0.8" stroke-dasharray="1.4 1.4"';
+const ICONS: Record<string, string> = {
+  shears: `<circle cx="14" cy="34" r="6" fill="${R}" ${k}/><circle cx="14" cy="34" r="2.6" fill="${L}"/><circle cx="34" cy="34" r="6" fill="${R}" ${k}/><circle cx="34" cy="34" r="2.6" fill="${L}"/><path d="M18 30 36 8l2 2-16 23M30 30 12 8l-2 2 16 23" fill="#9aa3a8" ${k}/>`,
+  spool: `<rect x="12" y="8" width="24" height="5" rx="1" fill="${W}" ${k}/><rect x="12" y="35" width="24" height="5" rx="1" fill="${W}" ${k}/><rect x="15" y="13" width="18" height="22" fill="${B}" ${k}/><path d="M15 17h18M15 21h18M15 25h18M15 29h18" ${st}/>`,
+  indigo: `<path d="M10 18h28l-3 20H13z" fill="${W}" ${k}/><ellipse cx="24" cy="18" rx="14" ry="4" fill="#24406e" ${k}/><path d="M30 14c2-5 6-6 8-4" fill="none" ${k}/><path d="M14 26h20M15 32h18" ${st}/>`,
+  double: `<path d="M6 30c8 0 8-14 16-14s8 16 0 16-8-16 0-16 8 14 20 14" fill="none" stroke="#3b2414" stroke-width="6" stroke-linecap="round"/><path d="M6 30c8 0 8-14 16-14s8 16 0 16-8-16 0-16 8 14 20 14" fill="none" stroke="${Y}" stroke-width="3.6" stroke-linecap="round"/>`,
+  tithe: `<path d="M6 34h36v-6H6z" fill="#b9a98a" ${k}/><path d="M12 34a12 9 0 0 1 24 0" fill="${B}" ${k}/><circle cx="16" cy="14" r="4" fill="${Y}" ${k}/><circle cx="26" cy="10" r="4" fill="${Y}" ${k}/><circle cx="34" cy="16" r="4" fill="${Y}" ${k}/>`,
+  fleece: `<path d="M14 10h20l6 8-5 4v18H13V22l-5-4z" fill="${L}" ${k}/><path d="M14 18h20M14 24h20M14 30h20M14 36h20" fill="none" stroke="#8a6a44" stroke-width="1.2" stroke-dasharray="2 1.6"/><path d="M20 10c0 4 8 4 8 0" fill="none" ${k}/>`,
+  bobbins: `<rect x="9" y="14" width="7" height="22" rx="2" fill="${W}" ${k}/><rect x="10" y="19" width="5" height="12" fill="${R}"/><rect x="21" y="10" width="7" height="22" rx="2" fill="${W}" ${k}/><rect x="22" y="15" width="5" height="12" fill="${B}"/><rect x="33" y="14" width="7" height="22" rx="2" fill="${W}" ${k}/><rect x="34" y="19" width="5" height="12" fill="${G}"/><path d="M6 42h36" ${st} stroke="#3b2414"/>`,
+  garrison: `<path d="M15 6v34M33 6v34" stroke="#3b2414" stroke-width="2"/><path d="M13 9l2-4 2 4z M31 9l2-4 2 4z" fill="#9aa3a8" ${k}/><circle cx="15" cy="28" r="8" fill="${B}" ${k}/><circle cx="33" cy="28" r="8" fill="${R}" ${k}/><circle cx="15" cy="28" r="2" fill="${Y}"/><circle cx="33" cy="28" r="2" fill="${Y}"/>`,
+  purse: `<path d="M12 20c-4 18 28 18 24 0z" fill="${W}" ${k}/><path d="M14 20c2-4 18-4 20 0" fill="none" ${k}/><path d="M24 16c4-6 10-8 14-6M24 16c2-7 0-10-4-11" fill="none" stroke="${Y}" stroke-width="2.4" stroke-linecap="round"/><path d="M18 28h12" ${st}/>`,
+  wax: `<rect x="10" y="20" width="9" height="18" fill="${L}" ${k}/><path d="M14.5 20c-3-4 0-7 0-9 2 3 3 6 0 9z" fill="${Y}" ${k}/><path d="M24 36c4-12 14-12 16-4s-10 6-8-2 8-10 10-14" fill="none" stroke="#3b2414" stroke-width="4" stroke-linecap="round"/><path d="M24 36c4-12 14-12 16-4s-10 6-8-2 8-10 10-14" fill="none" stroke="${R}" stroke-width="2.2" stroke-linecap="round"/>`,
+};
+export const giftIcon = (id: string) =>
+  ICONS[id] ? `<svg class="gift-ico" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#e4d4ae" stroke="rgba(90,60,25,0.7)" stroke-width="1" stroke-dasharray="2 1.6"/>${ICONS[id]}</svg>` : '';
