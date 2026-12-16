@@ -104,7 +104,7 @@ function title() {
   const hasRun = campaign.index > 0;
   menu.show({
     transparent: true,
-    html: `${stitchedTitle('Selvedge')}<p class="tagline">A war fought with embroidered armies, tied to your spool by thread.</p><p class="credit">Panels woven with fal. Voices and score by ElevenLabs.</p>`,
+    html: `${stitchedTitle('Selvedge')}<p class="tagline">A war fought with embroidered armies, tied to your spool by thread.</p><p class="credit">Portraits made with fal. Voices and score by ElevenLabs.</p>`,
     buttons: [
       { label: hasRun ? `Continue the campaign (${campaign.index + 1} of 8)` : 'Begin the campaign', onClick: () => startCampaign() },
       ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = freshCampaign()), store.set('campaign', campaign), startCampaign()) }] : []),
@@ -291,7 +291,7 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
       root: 'A thread cut right beside its spool ends the battle. Cut their lines before they reach your spool.',
       hold: 'Cut the threads that feed a holding and the soldiers on it unravel.',
       last: 'At the last stitch, more holdings wins. Be one holding ahead before 8 minutes.',
-    } as Record<string, string>)[r.reason] ?? ''}</p>` : '') + (woven ? `<div class="woven-wrap"><img class="woven" data-i="${panel.index}" src="${woven}" alt="${panel.name}, woven"><p class="kept" data-k="${panel.index}">Woven into your tapestry${canWeave() ? '. The weavers at fal are finishing it.' : '.'}</p></div>` : '') + stats + dailyLine,
+    } as Record<string, string>)[r.reason] ?? ''}</p>` : '') + (woven ? `<div class="woven-wrap"><img class="woven" data-i="${panel.index}" src="${woven}" alt="${panel.name}, woven"><p class="kept" data-k="${panel.index}">Woven into your tapestry.</p></div>` : '') + stats + dailyLine,
     buttons: [
       ...(inCampaign && r.won && !last ? [{ label: 'Next battle', onClick: () => giftMenu() }] : []),
       ...(last ? [{ label: 'Unroll the whole tapestry', onClick: () => tapestryView() }] : []),
