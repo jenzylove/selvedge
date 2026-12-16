@@ -37,6 +37,8 @@ export interface BattleOpts {
   demo?: boolean;
   /** run the guided first battle (River Ford, campaign only) */
   lesson?: boolean;
+  /** the practice round before the first real battle: a gentle rival */
+  practice?: boolean;
   /** the narrator's opening line for this panel (campaign and daily) */
   narrate?: string;
 }
@@ -85,10 +87,12 @@ export class Battle {
 
   constructor(public stage: Stage, public hud: Hud, public opts: BattleOpts) {
     this.world = new World(opts.panel, opts.mods);
-    const first = opts.panel.index === 0 && !opts.demo; // the first battle is the gentle one: a slower rival that never cuts your spool
+    const first = !!opts.practice; // the practice round: a slow rival on half thread that cannot win at your spool
     this.general = new General(this.world, FOE, opts.panel.general, first ? 0 : opts.level, (opts.panel.index + 1) * 977);
     if (first) {
       this.general.noRoot = true;
+      this.general.thinkMul = 3;
+      this.general.maxLines = 4;
       this.world.mods[FOE].incomeBonus -= 1; // half the base thread
       this.world.mods[FOE].noRootWin = true;
     }
@@ -158,6 +162,11 @@ export class Battle {
     this.stage.pausedTarget = next ? 1 : 0;
     this.hud.setPaused(next);
     sfx.setPaused(next);
+  }
+
+  /** The face off already said the rival's opening line. */
+  skipOpeningTaunt() {
+    this.saidStart = true;
   }
 
   /** The rival speaks, now and then: on screen always, aloud when a recording exists. */
@@ -287,7 +296,7 @@ export class Battle {
     }
     if (this.tool === 'knot') {
       const n = w.nearestOwnNode(ME, p, 1.0, true);
-      this.hud.tip(x, y, n ? `Tie a knot here &middot; <b>${w.mods[ME].knotCost}</b> thread` : 'Click one of your threads', !n);
+      this.hud.tip(x, y, n ? `Tie a knot here &middot; <b>${w.mods[ME].knotCost}</b> thread` : 'Knot: click on one of your threads. A cut then only unravels up to the knot.', !n);
       return;
     }
     const c = w.crossingNear(p, 0.9);
@@ -297,7 +306,7 @@ export class Battle {
     }
     const o = w.findOrigin(ME, p);
     if (o) {
-      this.hud.tip(x, y, `Drag to march from your ${o.label}`);
+      this.hud.tip(x, y, `Drag from here to lay a thread`);
       return;
     }
     this.hud.tip(x, y, null);
@@ -321,6 +330,23 @@ export class Battle {
       list.push({ x: p.x, y: p.y + 26, text: owner, cls: 'gold' });
     });
     this.hud.tags(list);
+  }
+
+  /** Every place you can start a thread from, as a soft ring: your spool, finished tips, knots, holdings you own. */
+  private startRings() {
+    const w = this.world;
+    if (this.opts.demo || this.ended || this.tool === 'knot' || this.drawing) return this.hud.rings(null);
+    const pts: { x: number; y: number }[] = [];
+    const add = (p: { x: number; y: number }) => pts.push(this.stage.project(p, 0));
+    add(w.spool(ME));
+    for (const l of w.lines.values()) {
+      if (!l.alive || l.side !== ME) continue;
+      for (const k of l.knots) add(l.pts[k]);
+      const len = w.lineLen(l);
+      if (l.laid >= len - 1e-6 && !l.target) add(l.pts[len]);
+    }
+    for (const h of w.holdings) if (h.owner === ME) add(h.pos);
+    this.hud.rings(pts);
   }
 
   /** Move the stitched counts with the camera: pop in when the wave lands, rise, fade. */
@@ -402,6 +428,7 @@ export class Battle {
     this.fx.update(this.paused ? 0 : dt * this.timeScale);
     this.hud.update(this.world, ME);
     this.pinTags();
+    this.startRings();
   }
 
   private handleEvents() {
@@ -468,7 +495,7 @@ export class Battle {
           break;
         case 'ward':
           if (!this.opts.demo) {
-            this.hud.toast('The selvedges are bound: a root cut or a 45 second hold now wins.');
+            this.hud.toast('Wins count now. Hold all 3 holdings for 45 seconds, or cut their thread beside their spool.');
             sfx.holding(-1, false);
           }
           break;
@@ -565,6 +592,7 @@ export class Battle {
     for (const c of this.counts) c.el.remove();
     this.counts = [];
     this.lesson?.dispose();
+    this.hud.rings(null);
     this.threads.showHint(null, 0);
     for (const [t, type, fn] of this.listeners) t.removeEventListener(type, fn);
     this.listeners = [];

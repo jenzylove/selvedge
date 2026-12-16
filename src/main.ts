@@ -18,6 +18,11 @@ import { panelDataUrl, recordOf, weavePanel } from './ui/tapestry';
 import { canWeave, falWeave } from './game/weave';
 import { sfx } from './audio/sfx';
 import { narrKey } from './game/narration';
+import { faceoff } from './ui/faceoff';
+import { tauntKey } from './game/taunts';
+
+/** true while the generals face off: the battle waits */
+let introOn = false;
 platform.onHostMute((m) => sfx.setHostSilent(m));
 platform.onPause((p) => sfx.setHostSilent(p || platform.hostMuted));
 
@@ -79,6 +84,7 @@ function swapTo(make: () => void) {
 }
 
 function startDemo() {
+  introOn = false;
   const panel = CAMPAIGN[(demoCount++ * 3 + 2) % CAMPAIGN.length];
   battle = new Battle(stage, hud, {
     panel,
@@ -166,25 +172,59 @@ function startDaily() {
 }
 
 function startCampaign() {
-  startBattle(CAMPAIGN[Math.min(campaign.index, CAMPAIGN.length - 1)], true);
+  const practice = campaign.index === 0 && !localStorage.getItem('selvedge.practiced');
+  startBattle(CAMPAIGN[Math.min(campaign.index, CAMPAIGN.length - 1)], true, 0, practice);
 }
 
-function startBattle(panel: PanelDef, inCampaign: boolean, daily = 0) {
+function startBattle(panel: PanelDef, inCampaign: boolean, daily = 0, practice = false) {
   menu.hide();
   current = { inCampaign, daily };
+  introOn = true;
   swapTo(() => {
     stage.intro = 1;
     stage.resetView();
-    const lesson = inCampaign && !!panel.tutorial && !localStorage.getItem('selvedge.lessonDone'); // the lesson runs once; a retry is a real fight
+    const lesson = false; // the face off card and the practice round teach the game now
     const mods: [ReturnType<typeof defaultMods>, ReturnType<typeof defaultMods>] = inCampaign
       ? [modsFrom(campaign.upgrades), rivalMods(panel.general, panel.index, campaign.upgrades)]
       : [defaultMods(), rivalMods(panel.general, panel.index, [])];
     const narrate = inCampaign ? panel.id : daily ? 'daily' : undefined;
-    battle = new Battle(stage, hud, { panel, level, lesson, mods, narrate, onEnd: (r) => result(r, panel, inCampaign, daily) });
-    if (!lesson) {
-      hud.banner(`${panel.name}`, panel.index >= 0 ? `Panel ${panel.index + 1} of 8 &middot; against ${GENERAL_NAMES[panel.general]}` : `Against ${GENERAL_NAMES[panel.general]}`);
-      setTimeout(() => hud.banner(null), 2600);
-    }
+    battle = new Battle(stage, hud, { panel, level, lesson, practice, mods, narrate: practice ? undefined : narrate, onEnd: (r) => (practice ? practiceResult(r, panel) : result(r, panel, inCampaign, daily)) });
+    const b = battle;
+    b.skipOpeningTaunt();
+    const firstTime = practice || !localStorage.getItem('selvedge.seenHow');
+    localStorage.setItem('selvedge.seenHow', '1');
+    const where = panel.index >= 0 ? `Panel ${panel.index + 1} of 8` : 'Today’s cloth';
+    faceoff({
+      panel,
+      practice,
+      full: firstTime,
+      heading: practice ? 'Practice round' : `${panel.name} &middot; ${where}`,
+      onVoice: () => sfx.file(tauntKey(panel.general, 'start', 0)),
+      onGo: () => {
+        introOn = false;
+        hud.banner(practice ? 'Practice round' : panel.name, practice ? 'Take the gold holdings' : `${where} &middot; against ${GENERAL_NAMES[panel.general]}`);
+        setTimeout(() => hud.banner(null), 2200);
+      },
+    });
+  });
+}
+
+/** After the practice round: now for real. */
+function practiceResult(r: BattleResult, panel: PanelDef) {
+  if (r.reason === 'quit') {
+    hud.show(false);
+    title();
+    return;
+  }
+  localStorage.setItem('selvedge.practiced', '1');
+  hud.show(false);
+  menu.show({
+    heading: r.won ? 'Practice won' : 'Practice over',
+    text: r.won ? 'You have the hang of it. Now the Weaver fights for real.' : 'The Weaver took it this time. Try the practice once more, or go for real.',
+    buttons: [
+      { label: 'Play for real', onClick: () => startBattle(panel, true) },
+      { label: 'Practice again', onClick: () => startBattle(panel, true, 0, true) },
+    ],
   });
 }
 
@@ -382,7 +422,7 @@ function frame(now: number) {
   t += dt;
   watchFrames(raw);
   if (stage.intro < 1 && battle?.opts.demo) stage.intro = Math.min(1, stage.intro + dt * 0.18);
-  if (stage.ready) battle?.update(dt); // no battle runs unseen behind the fade
+  if (stage.ready && !introOn) battle?.update(dt); // no battle runs unseen behind the fade or the face off
   stage.render(dt, t);
   if (stage.ready) platform.ready();
   requestAnimationFrame(frame);

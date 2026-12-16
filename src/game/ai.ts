@@ -41,6 +41,10 @@ export class General {
   level: number;
   /** the first battle's rival never goes for your spool */
   noRoot = false;
+  /** slows every decision (the first battle's rival thinks at a learner's pace) */
+  thinkMul = 1;
+  /** most threads it keeps on the cloth at once */
+  maxLines = Infinity;
   enabled = true;
   lastWhy = '';
   private clock = 0;
@@ -55,7 +59,7 @@ export class General {
   }
 
   private get interval() {
-    return this.persona.think * [1.55, 1, 0.7][this.level] * (0.8 + this.rng.next() * 0.4);
+    return this.thinkMul * this.persona.think * [1.55, 1, 0.7][this.level] * (0.8 + this.rng.next() * 0.4);
   }
 
   step(dt: number) {
@@ -69,7 +73,10 @@ export class General {
     this.lastWhy = act.why;
     if (act.key) this.recent.set(act.key, this.clock);
     const w = this.world;
-    if (act.kind === 'route') w.commitRoute(act.plan);
+    if (act.kind === 'route') {
+      if ([...w.lines.values()].filter((l) => l.side === this.side && w.soldiersOf(l.id).some((s) => s.alive)).length >= this.maxLines) return;
+      w.commitRoute(act.plan);
+    }
     else if (act.kind === 'knot') w.tieKnot(this.side, act.pos);
     else if (act.kind === 'retreat') w.retreat(this.side, act.pos);
     else w.flipCrossing(this.side, act.pos);

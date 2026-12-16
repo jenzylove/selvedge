@@ -46,6 +46,8 @@ export class Hud {
   private sayTimer = 0;
   private pausedEl = el('div', 'paused', 'PAUSED &middot; PLANNING');
   private helpEl = el('div', 'help');
+  private ringBox = el('div', 'rings');
+  private ringEls: HTMLElement[] = [];
   private tagBox = el('div', 'tags');
   private tagEls: HTMLElement[] = [];
   onTool?: (t: Tool) => void;
@@ -114,13 +116,13 @@ export class Hud {
       e.stopPropagation();
       this.onSkip?.();
     });
-    this.helpEl.innerHTML = `<b>Drag</b> from your spool to march<br><b>Right click</b> your line to fall back<br><b>Click</b> a glowing crossing to go over<br><b>Scroll</b> to zoom &middot; <b>right drag</b> to pan`;
+    this.helpEl.innerHTML = `<b>Drag</b> from a glowing ring to lay a thread<br><b>Cross</b> their thread to cut it<br><b>K</b> then click your thread to tie a knot<br><b>Right click</b> your line to fall back<br><b>Click</b> a glowing crossing to go over<br><b>Scroll</b> to zoom &middot; <b>right drag</b> to pan`;
     const helpBtn = el('button', 'helpbtn clickable', '?');
     helpBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       this.helpEl.classList.toggle('on');
     });
-    this.root.append(this.tagBox, top, tray, this.tipEl, this.toastBox, this.coachEl, this.skipEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl, helpBtn);
+    this.root.append(this.ringBox, this.tagBox, top, tray, this.tipEl, this.toastBox, this.coachEl, this.skipEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl, helpBtn);
     host.append(this.root);
   }
 
@@ -170,8 +172,8 @@ export class Hud {
     } else if (this.lesson) {
       text = 'To win: hold all 3 gold holdings, or cut their thread at their spool';
     } else if (w.time < ROOT_WARD) {
-      text = `Cut their spool’s thread, or hold all 3 <span class="soon">· wins count in ${Math.ceil(ROOT_WARD - w.time)}s</span>`;
-    } else text = w.time >= LATE_HOLD ? 'Cut their spool’s thread, or hold 2 of 3' : 'Cut their spool’s thread, or hold all 3';
+      text = `To win: hold all 3 holdings, or cut beside their spool <span class="soon">· wins count in ${Math.ceil(ROOT_WARD - w.time)}s</span>`;
+    } else text = w.time >= LATE_HOLD ? 'To win: hold 2 of 3 holdings, or cut beside their spool' : 'To win: hold all 3 holdings, or cut beside their spool';
     if (this.holdTimer.className !== cls) this.holdTimer.className = cls;
     if (this.holdTimer.innerHTML !== text) this.holdTimer.innerHTML = text;
     const thread = w.sides[me].thread;
@@ -222,6 +224,21 @@ export class Hud {
   prompt(text: string | null, _sub = '') {
     this.anchor(null);
     this.coach(text);
+  }
+
+  /** Soft rings on every place a new thread can start. */
+  rings(list: { x: number; y: number }[] | null) {
+    const n = list?.length ?? 0;
+    while (this.ringEls.length < n) {
+      const r = el('i', 'ring');
+      this.ringBox.append(r);
+      this.ringEls.push(r);
+    }
+    this.ringEls.forEach((r, i) => {
+      const on = i < n;
+      if (r.classList.contains('on') !== on) r.classList.toggle('on', on);
+      if (on) r.style.transform = `translate(${Math.round(list![i].x)}px, ${Math.round(list![i].y)}px)`;
+    });
   }
 
   /** Names pinned to things on the cloth (your spool, theirs, the holdings) for a new player. */

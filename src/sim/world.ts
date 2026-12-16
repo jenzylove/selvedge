@@ -270,7 +270,7 @@ export class World {
     };
     if (raw.length < 1) return { ...plan, reason: 'empty' };
     const origin = this.findOrigin(side, raw[0]);
-    if (!origin) return { ...plan, reason: 'Start from your spool, a knot or a holding you own.' };
+    if (!origin) return { ...plan, reason: 'Start on a glowing ring: your spool, the end of a finished thread, a knot, or a holding you own.' };
     plan.parent = origin.parent;
     let path = [origin.point, ...raw.slice(1).filter((p) => dist(p, origin.point) > 0.4)];
     if (path.length < 2) return { ...plan, pts: [origin.point], reason: 'too short' };

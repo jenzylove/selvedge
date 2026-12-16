@@ -27,6 +27,7 @@ const JOBS = {
   queen: { size: { width: 768, height: 768 }, prompt: `${STYLE}. Bust portrait of a stern medieval queen with a gold crown and veil, a gold cloak clasp, facing right, head and shoulders` },
   weaver: { size: { width: 768, height: 768 }, prompt: `${STYLE}. Bust portrait of an old patient medieval weaver general with a grey beard, a hood, holding a shuttle, facing right, head and shoulders` },
   cutter: { size: { width: 768, height: 768 }, prompt: `${STYLE}. Bust portrait of a lean sly medieval raider with a narrow face, a pointed helmet with nasal guard, iron tailor shears over his shoulder, facing right, head and shoulders` },
+  you: { size: { width: 768, height: 768 }, prompt: `${STYLE}. Bust portrait of a young determined medieval commander in a woad blue cloak over chain mail, holding a long silver needle upright like a sword, facing right, head and shoulders` },
   tailor: { size: { width: 768, height: 768 }, prompt: `${STYLE}. Bust portrait of a careful medieval tailor general with a measuring cord around his neck and a pin cushion on his wrist, a soft cap, facing right, head and shoulders` },
 };
 
