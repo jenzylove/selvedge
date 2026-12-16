@@ -122,7 +122,7 @@ export class ThreadLayer {
 
     const ring = new THREE.RingGeometry(0.42, 0.55, 32);
     ring.rotateX(-Math.PI / 2);
-    this.crossRings = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ color: 0xffe7a8, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }), 64);
+    this.crossRings = new THREE.InstancedMesh(ring, new THREE.MeshBasicMaterial({ color: 0xffe7a8, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }), 64);
     this.crossRings.count = 0;
     this.crossRings.frustumCulled = false;
     this.group.add(this.crossRings);

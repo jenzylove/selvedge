@@ -332,6 +332,16 @@ export class Battle {
     this.hud.tags(list);
   }
 
+  private overMarks() {
+    if (this.opts.demo || this.ended) return this.hud.overs(null);
+    const list: { x: number; y: number }[] = [];
+    for (const c of this.world.crossings) {
+      if (list.length >= 24 || !this.canFlip(c)) continue;
+      list.push(this.stage.project(c.pos, 0));
+    }
+    this.hud.overs(list);
+  }
+
   /** Head counts over each group of four or more on a line, flown above its leading soldier. */
   private groupFlags() {
     const w = this.world;
@@ -444,6 +454,7 @@ export class Battle {
     this.threads.showPlan(this.drawing?.plan ?? null, this.drawing?.raw ?? null, this.t);
     this.threads.sync(this.world, ME);
     this.threads.syncCrossings(this.world, ME, this.t);
+    this.overMarks();
     this.zips.step(dt * (this.paused ? 0.05 : this.timeScale));
     this.moveCounts(this.paused ? 0 : dt * this.timeScale);
     this.threads.stepRopes(dt * (this.paused ? 0.05 : this.timeScale));
@@ -619,6 +630,7 @@ export class Battle {
     this.lesson?.dispose();
     this.hud.rings(null);
     this.hud.flags(null);
+    this.hud.overs(null);
     this.threads.showHint(null, 0);
     for (const [t, type, fn] of this.listeners) t.removeEventListener(type, fn);
     this.listeners = [];

@@ -2,6 +2,8 @@ import { HOLD_TO_WIN, LAST_STITCH_HOLD, LATE_HOLD, ROOT_WARD, KIND_STATS, type K
 import type { World } from '../sim/world';
 
 /** a holding in the top bar: an embroidered tower on a roundel, ringed by how close its owner is to winning */
+/** their red thread straight across, yours in blue arching over it */
+const OVER_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18" stroke="#b03a30" stroke-width="3" stroke-linecap="round"/><path d="M4 19c2-12 14-12 16 0" fill="none" stroke="#3a6ea5" stroke-width="3" stroke-linecap="round"/><path d="M4 19c2-12 14-12 16 0" fill="none" stroke="#cfe2fa" stroke-width="1" stroke-dasharray="1.6 1.6" stroke-linecap="round"/></svg>`;
 const TOWER = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle class="rd" cx="24" cy="24" r="17"/><circle class="trk" cx="24" cy="24" r="21.5"/><circle class="prog" cx="24" cy="24" r="21.5" pathLength="100"/><path class="tw" d="M15 33V19h3.2v3h3v-3h5.6v3h3v-3H33v14z"/><path class="dr" d="M21.6 33v-5.2a2.4 2.4 0 0 1 4.8 0V33z"/></svg>`;
 import { SIDE_COLORS } from '../render/palette';
 
@@ -53,6 +55,8 @@ export class Hud {
   private ringEls: HTMLElement[] = [];
   private flagBox = el('div', 'flags');
   private flagEls: HTMLElement[] = [];
+  private overBox = el('div', 'overs');
+  private overEls: HTMLElement[] = [];
   private tagBox = el('div', 'tags');
   private tagEls: HTMLElement[] = [];
   onTool?: (t: Tool) => void;
@@ -128,7 +132,7 @@ export class Hud {
       e.stopPropagation();
       this.helpEl.classList.toggle('on');
     });
-    this.root.append(this.ringBox, this.flagBox, this.tagBox, top, tray, this.tipEl, this.toastBox, this.coachEl, this.skipEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl, helpBtn);
+    this.root.append(this.ringBox, this.overBox, this.flagBox, this.tagBox, top, tray, this.tipEl, this.toastBox, this.coachEl, this.skipEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl, helpBtn);
     host.append(this.root);
   }
 
@@ -281,6 +285,22 @@ export class Hud {
       if (f.textContent !== t) f.textContent = t;
       const cls = `flag on s${q.side}`;
       if (f.className !== cls) f.className = cls;
+    });
+  }
+
+  /** Where your thread runs under theirs: a stitched badge of your thread arching over, to click and go over. */
+  overs(list: { x: number; y: number }[] | null) {
+    const n = list?.length ?? 0;
+    while (this.overEls.length < n) {
+      const o = el('i', 'over');
+      o.innerHTML = OVER_ICON;
+      this.overBox.append(o);
+      this.overEls.push(o);
+    }
+    this.overEls.forEach((o, i) => {
+      const on = i < n;
+      if (o.classList.contains('on') !== on) o.classList.toggle('on', on);
+      if (on) o.style.transform = `translate(${Math.round(list![i].x)}px, ${Math.round(list![i].y)}px)`;
     });
   }
 
