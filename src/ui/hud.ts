@@ -51,6 +51,8 @@ export class Hud {
   private helpEl = el('div', 'help');
   private ringBox = el('div', 'rings');
   private ringEls: HTMLElement[] = [];
+  private flagBox = el('div', 'flags');
+  private flagEls: HTMLElement[] = [];
   private tagBox = el('div', 'tags');
   private tagEls: HTMLElement[] = [];
   onTool?: (t: Tool) => void;
@@ -126,7 +128,7 @@ export class Hud {
       e.stopPropagation();
       this.helpEl.classList.toggle('on');
     });
-    this.root.append(this.ringBox, this.tagBox, top, tray, this.tipEl, this.toastBox, this.coachEl, this.skipEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl, helpBtn);
+    this.root.append(this.ringBox, this.flagBox, this.tagBox, top, tray, this.tipEl, this.toastBox, this.coachEl, this.skipEl, this.bannerEl, this.sayEl, this.pausedEl, this.helpEl, helpBtn);
     host.append(this.root);
   }
 
@@ -258,6 +260,27 @@ export class Hud {
       r.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`;
       const quiet = !!near && Math.hypot(q.x - near.x, q.y - near.y) > 170;
       if (r.classList.contains('quiet') !== quiet) r.classList.toggle('quiet', quiet);
+    });
+  }
+
+  /** A small cloth flag over each marching group with its head count, so two armies can be compared at a glance. */
+  flags(list: { x: number; y: number; n: number; side: Side }[] | null) {
+    const n = list?.length ?? 0;
+    while (this.flagEls.length < n) {
+      const f = el('i', 'flag');
+      this.flagBox.append(f);
+      this.flagEls.push(f);
+    }
+    this.flagEls.forEach((f, i) => {
+      const on = i < n;
+      if (f.classList.contains('on') !== on) f.classList.toggle('on', on);
+      if (!on) return;
+      const q = list![i];
+      f.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`;
+      const t = String(q.n);
+      if (f.textContent !== t) f.textContent = t;
+      const cls = `flag on s${q.side}`;
+      if (f.className !== cls) f.className = cls;
     });
   }
 

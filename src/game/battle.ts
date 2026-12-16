@@ -328,6 +328,29 @@ export class Battle {
     this.hud.tags(list);
   }
 
+  /** Head counts over each group of four or more on a line, flown above its leading soldier. */
+  private groupFlags() {
+    const w = this.world;
+    if (this.opts.demo || this.ended || w.time < 6) return this.hud.flags(null);
+    const lead = new Map<number, { s: number; x: number; y: number; n: number; side: Side }>();
+    for (const s of w.soldiers) {
+      if (!s.alive || s.lineId < 0 || s.s < 0) continue;
+      const g = lead.get(s.lineId);
+      if (!g) lead.set(s.lineId, { s: s.s, x: s.x, y: s.y, n: 1, side: s.side });
+      else {
+        g.n++;
+        if (s.s > g.s) Object.assign(g, { s: s.s, x: s.x, y: s.y });
+      }
+    }
+    const list: { x: number; y: number; n: number; side: Side }[] = [];
+    for (const g of lead.values()) {
+      if (g.n < 4) continue;
+      const p = this.stage.project({ x: g.x, y: g.y }, 0);
+      list.push({ x: p.x, y: p.y - 34, n: g.n, side: g.side });
+    }
+    this.hud.flags(list.slice(0, 16));
+  }
+
   /** Every place you can start a thread from, as a soft ring: your spool, finished tips, knots, holdings you own. */
   private startRings() {
     const w = this.world;
@@ -425,6 +448,7 @@ export class Battle {
     this.fx.update(this.paused ? 0 : dt * this.timeScale);
     this.hud.update(this.world, ME);
     this.pinTags();
+    this.groupFlags();
     this.startRings();
   }
 
@@ -590,6 +614,7 @@ export class Battle {
     this.counts = [];
     this.lesson?.dispose();
     this.hud.rings(null);
+    this.hud.flags(null);
     this.threads.showHint(null, 0);
     for (const [t, type, fn] of this.listeners) t.removeEventListener(type, fn);
     this.listeners = [];

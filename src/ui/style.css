@@ -369,3 +369,11 @@ canvas.dim { filter: brightness(0.82) saturate(0.75) sepia(0.1); }
 .pip.contested .rd { stroke: #ffe39a; stroke-width: 2; }
 @media (max-width: 760px) { .pip { width: 34px; height: 34px; } }
 .ring.quiet { animation: none; box-shadow: none; outline: 1.5px solid rgba(140,190,240,0.5); outline-offset: -8px; }
+
+/* head counts over marching groups: a small pennant of cloth */
+.flags { position: absolute; inset: 0; pointer-events: none; }
+.flag { position: absolute; left: 0; top: 0; margin-left: -14px; min-width: 28px; padding: 2px 6px 6px; font-family: var(--fell); font-style: normal; font-size: 15px; line-height: 1; text-align: center; color: #fff4dc;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); opacity: 0; transition: opacity 0.25s; text-shadow: 0 1px 1px rgba(0,0,0,0.5); filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); }
+.flag.on { opacity: 0.95; }
+.flag.s0 { background: var(--woad-wool); background-blend-mode: overlay, normal, normal; }
+.flag.s1 { background: var(--madder-wool); background-blend-mode: overlay, normal, normal; }
