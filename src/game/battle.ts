@@ -284,7 +284,8 @@ export class Battle {
       if (plan.pts.length >= 2) {
         if (plan.valid) {
           const what = plan.target ? ' &middot; <b>snip</b> at the tip' : '';
-          const crossings = plan.crossings.length ? ` &middot; ${plan.crossings.length} crossing${plan.crossings.length > 1 ? 's' : ''}` : '';
+          const under = plan.crossings.filter((c) => !c.weOver).length;
+          const crossings = under ? ` &middot; goes under ${under} of their thread${under > 1 ? 's' : ''}: your soldiers stop there` : plan.crossings.length ? ' &middot; rides over their threads' : '';
           this.hud.tip(x, y, `<b>${plan.pts.length - 1}</b> spans &middot; <b>${plan.cost.toFixed(0)}</b> thread &middot; <b>${plan.soldiers}</b> ${KIND_STATS[kind] && kind === 'gold' ? 'knights' : kind === 'silk' ? 'raiders' : 'footmen'}${what}${crossings}`);
         } else this.hud.tip(x, y, plan.reason, true);
       } else this.hud.tip(x, y, null);

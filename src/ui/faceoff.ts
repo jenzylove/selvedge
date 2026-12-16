@@ -17,7 +17,8 @@ const STYLE: Record<GeneralId, string> = {
 const HOW = `
   <ol class="how">
     <li><b>Drag</b> from a glowing ring to lay a thread. Your soldiers march along it.</li>
-    <li><b>Cross</b> an enemy thread with yours to cut it. Everything past the cut unravels.</li>
+    <li><b>End</b> your thread on an enemy thread to cut it. Everything past the cut unravels.</li>
+    <li><b>Crossing</b> their thread puts yours underneath and your soldiers stop there. Click the crossing to go over it, or send gold knights, who ride over.</li>
     <li><b>Win</b> by holding all 3 gold holdings for 45 seconds, or by cutting their thread right beside their spool.</li>
   </ol>
   <p class="keys"><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> soldiers</span><span><kbd>K</kbd> knot</span><span><kbd>Space</kbd> pause</span><span><kbd>Right drag</kbd> look around</span></p>`;

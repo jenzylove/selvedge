@@ -116,7 +116,7 @@ export class Hud {
       e.stopPropagation();
       this.onSkip?.();
     });
-    this.helpEl.innerHTML = `<b>Drag</b> from a glowing ring to lay a thread<br><b>Cross</b> their thread to cut it<br><b>K</b> then click your thread to tie a knot<br><b>Right click</b> your line to fall back<br><b>Click</b> a glowing crossing to go over<br><b>Scroll</b> to zoom &middot; <b>right drag</b> to pan`;
+    this.helpEl.innerHTML = `<b>Drag</b> from a glowing ring to lay a thread<br><b>End</b> your thread on theirs to cut it<br><b>K</b> then click your thread to tie a knot<br><b>Right click</b> your line to fall back<br><b>Click</b> a glowing crossing to go over<br><b>Scroll</b> to zoom &middot; <b>right drag</b> to pan`;
     const helpBtn = el('button', 'helpbtn clickable', '?');
     helpBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
