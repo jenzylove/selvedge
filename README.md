@@ -1,9 +1,11 @@
 # Selvedge
 
 A war fought on a tapestry. Your army is stitched onto the cloth and tied to your spool by thread.
-Drag a thread from your spool and soldiers march along it. Snip the rival's thread and every soldier
-beyond the cut unravels. Pause to plan, tie knots so a cut can't run back to your spool, and go over
-at crossings to pin their line. Cut their root thread, or hold all three gold towers for 45 seconds.
+Drag a thread from your spool and soldiers march along it. End a thread on the rival's thread and
+every soldier beyond the cut unravels. Pause to plan, tie knots so a cut can't run back to your spool,
+and go over at crossings so your soldiers can pass. Win by holding all three gold holdings for 45
+seconds, or by cutting their thread right beside their spool. After 4 minutes two of three holdings is
+enough, and after 8 minutes whoever leads for 30 seconds takes the battle.
 
 Each battle you win is woven into a panel of the tapestry, and the campaign of eight panels unrolls
 as one scroll at the end.
@@ -16,23 +18,24 @@ npm run dev        # http://localhost:5173
 npm run build      # static files in dist/, index.html at the root
 ```
 
-`dist/` is the jam build: everything is bundled (no network needed, no keys), runs from any static host.
+`dist/` is the jam build: everything is bundled and it runs from any static host with no keys.
+The only network call is the optional weave server below; without it the game keeps its own drawing.
 `npm run build -- --mode artifact` makes a lighter preview build that loads three.js and the fonts from jsDelivr.
 
 ### Controls
 
-- Drag from your spool, a knot, a thread tip or a holding you own: lay a thread (1 wool, 2 silk, 3 gold)
-- Lay your thread across theirs: your soldiers snip it when they reach it
+- Drag from a glowing ring (your spool, a knot, the tip of a finished thread, a holding you own): lay a thread (1 wool, 2 silk, 3 gold)
+- End your thread on theirs: your soldiers cut it there
+- Cross their thread: yours goes under and your soldiers stop. Click the crossing to go over, or send gold knights, who ride over anything
 - Right click your own thread: wind it back in
 - K then click your thread: tie a knot
-- Click a crossing: go over (pins the thread under it)
 - Space: pause and plan. Esc: war tent. M: sound on or off
 - Right drag or WASD: move the view. Wheel: zoom
 
 ## Game modes
 
-- **Campaign:** eight panels, starting with the guided River Ford. Pick one gift between panels.
-- **Skirmish:** any of the eight panels, against that panel's general (Weaver, Cutter, Queen or Tailor), at three levels.
+- **Campaign:** eight panels. Each battle opens with the two generals face to face and the rules on one card; the first time, a practice round against a gentle Weaver comes first. Pick one gift between panels.
+- **Quick battle:** any of the eight panels, against that panel's general (Weaver, Cutter, Queen or Tailor), at three levels.
 - **The daily panel:** one seeded cloth a day, the same for everyone, with your best time kept.
 
 ## Optional keys (the game runs without them)
@@ -45,9 +48,9 @@ Each won panel is drawn by the game itself. With fal, the drawing is rewoven int
 
 1. Run the weave server somewhere that can keep a secret (any Node 18+ host):
    ```
-   FAL_KEY=your-fal-key ALLOW_ORIGIN=https://your-game-host node server/weave-server.mjs
+   FAL_KEY=your-fal-key ALLOW_ORIGINS='^https://your-game-host$' node server/weave-server.mjs
    ```
-   Optional: `FAL_MODEL` (default `fal-ai/flux/dev/image-to-image`), `STRENGTH` (default 0.55), `PORT` (default 8787).
+   Optional: `FAL_MODEL` (default `fal-ai/flux/dev/image-to-image`), `STRENGTH` (default 0.72), `PORT` (default 8787).
 2. Build the game with the server's address:
    ```
    VITE_WEAVE_URL=https://your-weave-server/weave npm run build

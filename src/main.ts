@@ -395,20 +395,23 @@ window.addEventListener('keydown', (e) => {
 let last = performance.now();
 let t = 0;
 // keep the battle smooth on slower laptops: step the detail down if frames run slow
-const perf = { time: 0, frames: 0 };
+const perf = { time: 0, dts: [] as number[] };
 function watchFrames(raw: number) {
-  if (document.hidden || raw > 0.25) return;
+  // only real battles count: the title and the face off are not where a player feels the frame rate
+  if (document.hidden || raw > 0.25 || !battle || battle.opts.demo || introOn) return;
   perf.time += raw;
-  perf.frames++;
+  perf.dts.push(raw);
   if (perf.time < 4) return;
-  const fps = perf.frames / perf.time;
+  // the median frame, not the average, so one hitch (a load, a tab switch) cannot drop the detail
+  const sorted = perf.dts.sort((a, b) => a - b);
+  const fps = 1 / sorted[sorted.length >> 1];
   perf.time = 0;
-  perf.frames = 0;
-  if (t < 8 || fps >= 44 || quality === 'low' || DEBUG) return;
+  perf.dts = [];
+  if (t < 8 || fps >= 40 || quality === 'low' || DEBUG) return;
   quality = quality === 'high' ? 'medium' : 'low';
   stage.setQuality(quality);
   store.set('quality', quality);
-  if (battle && !battle.opts.demo) hud.toast(`Detail set to ${quality} to keep the battle smooth.`);
+  hud.toast(`Detail set to ${quality} to keep the battle smooth.`);
 }
 function frame(now: number) {
   if (platform.paused) {
