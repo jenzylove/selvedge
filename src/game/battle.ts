@@ -95,6 +95,10 @@ export class Battle {
       this.general.maxLines = 4;
       this.world.mods[FOE].incomeBonus -= 1; // half the base thread
       this.world.mods[FOE].noRootWin = true;
+    } else if (opts.panel.index === 0 && !opts.demo) {
+      // the first real battle: the full rules, but a Weaver who thinks slower and spreads thinner
+      this.general.thinkMul = 1.6;
+      this.general.maxLines = 6;
     }
     if (opts.noAi) this.general.enabled = false;
     if (opts.level === 2) this.pausesLeft = 3;
