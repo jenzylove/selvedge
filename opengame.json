@@ -3,13 +3,13 @@
   "title": "Selvedge",
   "tagline": "auto",
   "description": "A war fought with embroidered armies tied to your spool by thread. Snip a rival's thread and everything beyond the cut unravels; knots stop the tear, crossings pin a line, and every battle you win is woven into your own tapestry.",
-  "genre": "auto",
+  "genre": "strategy",
   "kind": "game",
   "build": {
     "command": "npm run build",
     "output": "dist"
   },
-  "controls": "auto",
+  "controls": ["mouse", "keyboard"],
   "players": {
     "mode": "single"
   },

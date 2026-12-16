@@ -247,7 +247,7 @@ export class World {
       if (l.laid >= len - 1e-6 && !l.target) cand.push({ idx: len, label: 'tip' });
       for (const c of cand) {
         const d = dist(p, l.pts[c.idx]);
-        if (d <= 1.1 && (!best || d < best.d)) best = { parent: { type: 'line', id: l.id, idx: c.idx }, point: { ...l.pts[c.idx] }, label: c.label, d };
+        if (d <= 1.5 && (!best || d < best.d)) best = { parent: { type: 'line', id: l.id, idx: c.idx }, point: { ...l.pts[c.idx] }, label: c.label, d };
       }
     }
     if (best) return best;

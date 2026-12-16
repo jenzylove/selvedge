@@ -384,6 +384,7 @@ window.addEventListener('keydown', (e) => {
     showMute();
   }
   if (e.key === 'Escape') {
+    if (hud.closeHelp()) return;
     if (menu.visible && battle && !battle.opts.demo) {
       menu.hide();
       battle.togglePause(false);

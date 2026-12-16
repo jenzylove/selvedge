@@ -136,8 +136,16 @@ export class Hud {
 
   setPaused(on: boolean) {
     this.pausedEl.classList.toggle('on', on);
+    document.querySelector('canvas')?.classList.toggle('dim', on);
     this.pauseCard.classList.toggle('on', on);
     this.pauseCard.querySelector('.t')!.textContent = on ? 'Play' : 'Pause';
+  }
+
+  /** Esc closes the help card first. */
+  closeHelp() {
+    const open = this.helpEl.classList.contains('on');
+    this.helpEl.classList.remove('on');
+    return open;
   }
 
   showHelp(on: boolean) {

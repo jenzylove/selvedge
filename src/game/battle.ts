@@ -88,7 +88,7 @@ export class Battle {
   constructor(public stage: Stage, public hud: Hud, public opts: BattleOpts) {
     this.world = new World(opts.panel, opts.mods);
     const first = !!opts.practice; // the practice round: a slow rival on half thread that cannot win at your spool
-    this.general = new General(this.world, FOE, opts.panel.general, first ? 0 : opts.level, (opts.panel.index + 1) * 977);
+    this.general = new General(this.world, FOE, opts.panel.general, first || opts.panel.index === 0 ? 0 : opts.level, (opts.panel.index + 1) * 977); // the first real battle is a step up from practice, not a cliff
     if (first) {
       this.general.noRoot = true;
       this.general.thinkMul = 3;

@@ -127,7 +127,8 @@ export class Stage {
     noise.blendMode.opacity.value = 0.06;
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
     this.composer.addPass(new EffectPass(this.camera, this.bloom, this.tilt));
-    this.composer.addPass(new EffectPass(this.camera, tone, bc, hs, this.vignette, noise, new SMAAEffect()));
+    // no BrightnessContrast in the chain: its negative brightness wrapped dark pixels to white on 8-bit buffers (Iris Xe); the pause dim is a multiply layer in the HUD
+    this.composer.addPass(new EffectPass(this.camera, tone, hs, this.vignette, noise, new SMAAEffect()));
     this.resize(host);
     window.addEventListener('resize', () => this.resize(host));
   }
@@ -378,9 +379,7 @@ export class Stage {
     pos.needsUpdate = true;
     // planning pause: dim and desaturate
     this.pauseAmt += (this.pausedTarget - this.pauseAmt) * (1 - Math.exp(-dt * 8));
-    this.pauseFx.bc.brightness = -0.12 * this.pauseAmt;
-    this.pauseFx.bc.contrast = -0.05 * this.pauseAmt;
-    this.pauseFx.hs.saturation = -0.55 * this.pauseAmt;
+    this.pauseFx.hs.saturation = -0.2 * this.pauseAmt;
     this.vignette.darkness = 0.62 + 0.22 * this.pauseAmt;
     if ((this.frameNo = (this.frameNo + 1) % 2) === 0) this.renderer.shadowMap.needsUpdate = true;
     this.composer.render(dt);
