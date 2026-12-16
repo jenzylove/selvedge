@@ -378,25 +378,3 @@ canvas.dim { filter: brightness(0.82) saturate(0.75) sepia(0.1); }
 .flag.s0 { background: var(--woad-wool); background-blend-mode: overlay, normal, normal; }
 .flag.s1 { background: var(--madder-wool); background-blend-mode: overlay, normal, normal; }
 
-/* the title hangs as a wool banner on the left; the live board plays out on the right */
-.menu:has(.panel.clear) { justify-content: flex-start; align-items: stretch; }
-.menu .panel.clear { margin: 0 0 0 6vw; width: 430px; min-width: 0; max-width: none; max-height: none; overflow: visible; padding: 10vh 30px 14vh;
-  display: flex; flex-direction: column; justify-content: center; border-radius: 0;
-  background: var(--grain), var(--weave), linear-gradient(180deg, #2b1d13, #1c120c 70%, #160e09); background-blend-mode: overlay, normal, normal;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 93%, 0 100%); outline: 0; box-shadow: none; }
-.menu .panel.clear::before { content: ''; position: absolute; inset: 0 9px; pointer-events: none; border-left: var(--stitch); border-right: var(--stitch); }
-.menu .panel.clear { position: relative; }
-.menu .panel.clear::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 0; height: 7%; pointer-events: none;
-  background: linear-gradient(to top right, transparent calc(50% - 1px), rgba(232,192,104,0.62) 50%, transparent calc(50% + 1px)) left / 50% 100% no-repeat,
-              linear-gradient(to top left, transparent calc(50% - 1px), rgba(232,192,104,0.62) 50%, transparent calc(50% + 1px)) right / 50% 100% no-repeat; opacity: 0.8; }
-.panel.clear .stitch-title { max-width: 100%; }
-.panel.clear .tagline { white-space: normal; font-size: 19px; line-height: 1.35; max-width: 320px; margin: 4px auto 10px; }
-.panel.clear .credit { position: static; margin-top: 26px; font-size: 13px; }
-.panel.clear .btns .btn { min-width: 250px; }
-@media (max-width: 760px) {
-  .menu:has(.panel.clear) { justify-content: center; }
-  .menu .panel.clear { margin: 0 auto; width: min(92vw, 400px); padding: 8vh 18px 12vh; }
-}
-.panel.clear > * { order: 1; }
-.panel.clear .btns { order: 2; }
-.panel.clear .credit { order: 3; }
