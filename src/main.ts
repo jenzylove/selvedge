@@ -14,7 +14,7 @@ import { Menu, stitchedTitle } from './ui/menus';
 import { modsFrom, offer, rivalMods, upgradeById, type Upgrade } from './game/upgrades';
 import { defaultMods } from './sim/world';
 import { Rng } from './sim/rng';
-import { panelDataUrl, recordOf, weavePanel } from './ui/tapestry';
+import { fieldRect, panelDataUrl, recordOf, weavePanel } from './ui/tapestry';
 import { canWeave, falWeave } from './game/weave';
 import { sfx } from './audio/sfx';
 import { narrKey } from './game/narration';
@@ -249,7 +249,8 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
   let woven = '';
   if (inCampaign && r.won && campaign.index === panel.index) {
     campaign.won[panel.index] = { time: r.time, reason: r.reason };
-    woven = panelDataUrl(panel, recordOf(r.world, r.unravels, true));
+    const f = fieldRect(768, 480);
+    woven = panelDataUrl(panel, recordOf(r.world, r.unravels, true), 768, 480, stage.snapshot(Math.round(f.w), Math.round(f.h)));
     store.set(`panel.${panel.index}`, woven);
     const idx = panel.index;
     if (canWeave()) {

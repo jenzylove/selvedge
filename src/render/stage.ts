@@ -358,6 +358,45 @@ export class Stage {
     return !this.warming;
   }
 
+  /**
+   * The battle field as it stands, seen straight down: the picture that is woven into the tapestry panel.
+   * Rendered into the screen canvas and copied out in the same task, then the next frame puts the view back.
+   */
+  snapshot(w: number, h: number): HTMLCanvasElement | null {
+    try {
+      const cam = this.camera;
+      const prev = { pos: cam.position.clone(), q: cam.quaternion.clone() };
+      const canvas = this.renderer.domElement;
+      const aspect = canvas.width / canvas.height;
+      const vfov = THREE.MathUtils.degToRad(cam.fov);
+      const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+      const fieldW = GRID_W + 4;
+      const fieldH = GRID_H + 2.5;
+      const dist = Math.max(fieldH / 2 / Math.tan(vfov / 2), fieldW / 2 / Math.tan(hfov / 2));
+      cam.position.set(0, dist, 0.0001);
+      cam.lookAt(0, 0, 0);
+      cam.updateMatrixWorld();
+      const tm = this.renderer.toneMapping;
+      this.renderer.toneMapping = THREE.AgXToneMapping;
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, cam);
+      this.renderer.toneMapping = tm;
+      // the part of the frame the field fills
+      const pxPerUnit = canvas.height / (2 * dist * Math.tan(vfov / 2));
+      const sw = fieldW * pxPerUnit;
+      const sh = fieldH * pxPerUnit;
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      out.getContext('2d')!.drawImage(canvas, (canvas.width - sw) / 2, (canvas.height - sh) / 2, sw, sh, 0, 0, w, h);
+      cam.position.copy(prev.pos);
+      cam.quaternion.copy(prev.q);
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
   render(dt: number, t: number) {
     if (this.warming) return;
     this.placeCamera(dt);

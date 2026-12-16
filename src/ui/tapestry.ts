@@ -347,6 +347,16 @@ export function fieldRect(w: number, h: number) {
 }
 
 /** A panel as a small JPEG for keeping between visits. */
-export function panelDataUrl(panel: PanelDef, rec: BattleRecord, w = 768, h = 480) {
-  return weavePanel(panel, rec, w, h).toDataURL('image/jpeg', 0.82);
+export function panelDataUrl(panel: PanelDef, rec: BattleRecord, w = 768, h = 480, field: HTMLCanvasElement | null = null) {
+  const cv = weavePanel(panel, rec, w, h);
+  if (field) {
+    // the real cloth, as the battle left it, laid into the panel inside our border and inscription
+    const d = fieldRect(w, h);
+    const g = cv.getContext('2d')!;
+    g.drawImage(field, d.x, d.y, d.w, d.h);
+    g.strokeStyle = 'rgba(70,45,20,0.55)';
+    g.lineWidth = 2;
+    g.strokeRect(d.x, d.y, d.w, d.h);
+  }
+  return cv.toDataURL('image/jpeg', 0.82);
 }
