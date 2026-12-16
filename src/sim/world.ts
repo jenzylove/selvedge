@@ -72,6 +72,7 @@ export interface Mods {
   guards: number;
   goldDiscount: number;
   doubleKnot: boolean; // knots hold even against gold
+  noRootWin?: boolean; // this side cannot win by a cut at the spool (the first battle's rival)
 }
 
 export const defaultMods = (): Mods => ({
@@ -469,7 +470,7 @@ export class World {
     const per = kindCost(line.kind, this.mods[line.side]);
     const owner = line.side;
 
-    if (enemy && line.rootSpool && c <= ROOT_CUT_RANGE && this.winner === -1 && this.time >= ROOT_WARD) {
+    if (enemy && line.rootSpool && c <= ROOT_CUT_RANGE && this.winner === -1 && this.time >= ROOT_WARD && !this.mods[cause.side].noRootWin) {
       this.winner = cause.side;
       this.winReason = 'root';
       this.events.push({ type: 'win', side: cause.side, reason: 'root' });

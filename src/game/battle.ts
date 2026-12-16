@@ -85,7 +85,13 @@ export class Battle {
 
   constructor(public stage: Stage, public hud: Hud, public opts: BattleOpts) {
     this.world = new World(opts.panel, opts.mods);
-    this.general = new General(this.world, FOE, opts.panel.general, opts.level, (opts.panel.index + 1) * 977);
+    const first = opts.panel.index === 0 && !opts.demo; // the first battle is the gentle one: a slower rival that never cuts your spool
+    this.general = new General(this.world, FOE, opts.panel.general, first ? 0 : opts.level, (opts.panel.index + 1) * 977);
+    if (first) {
+      this.general.noRoot = true;
+      this.world.mods[FOE].incomeBonus -= 1; // half the base thread
+      this.world.mods[FOE].noRootWin = true;
+    }
     if (opts.noAi) this.general.enabled = false;
     if (opts.level === 2) this.pausesLeft = 3;
     if (opts.demo) {

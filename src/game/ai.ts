@@ -39,6 +39,8 @@ export class General {
   persona: Persona;
   /** 0 gentle, 1 even, 2 sharp */
   level: number;
+  /** the first battle's rival never goes for your spool */
+  noRoot = false;
   enabled = true;
   lastWhy = '';
   private clock = 0;
@@ -279,7 +281,7 @@ export class General {
         const pt = cand.pt;
         const root = cand.root && w.time >= ROOT_WARD - 8;
         if (w.nodeHidden(l, cand.s)) continue; // can't cut what it can't see
-        if (root && (this.since('root') < 14 || w.time < [150, 100, 60][this.level])) continue;
+        if (root && (this.noRoot || this.since('root') < 14 || w.time < [150, 100, 60][this.level])) continue;
         const downstream = root ? carried : w.soldiersOf(l.id).filter((q) => q.s > cand.s).length;
         if (!root && downstream === 0) continue;
         const def = this.defence(pt, root ? 5 : 2.5);
