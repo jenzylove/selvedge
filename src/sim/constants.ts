@@ -46,6 +46,9 @@ export const ROOT_CUT_RANGE = 3;
 export const ROOT_WARD = 75;
 /** After this long, holding two of the three (and more than the rival) is enough to start the 45 second count. */
 export const LATE_HOLD = 240;
+/** The last stitch: after this long, whoever leads (more holdings, then the bigger army) for LAST_STITCH_HOLD seconds wins, so no battle stalls. */
+export const LAST_STITCH = 480;
+export const LAST_STITCH_HOLD = 30;
 /** A root thread is bound tight at the selvedge: cutting it there takes this many times longer. */
 export const ROOT_CUT_SLOW = 4;
 /** Share of an unravelled thread that winds back onto its own spool. */

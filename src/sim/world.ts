@@ -1,7 +1,7 @@
 import {
   BASE_INCOME, CAPTURE_SHARE, COLUMN_SPACING, CUT_REACH, DEFEND_RANGE, FIGHT_RANGE, FIGHT_TIME, GRID_H, GRID_W,
   GUARD_RESPAWN, GUARD_SALLY, GUARD_STRENGTH, GUARDS_PER_SPOOL, HOLD_TO_WIN, HOLDING_INCOME, HOLDING_RADIUS, KIND_STATS, KNOT_COST,
-  LATE_HOLD, MARCH_SPACING, OVER_COST, ROOT_CUT_RANGE, ROOT_WARD, ROOT_CUT_SLOW, UNRAVEL_REFUND, SOLDIER_CAP_PER_SIDE, SPOOL_CAP, START_THREAD, T_BLOCK, T_DENSE, T_LOOSE,
+  LATE_HOLD, LAST_STITCH, LAST_STITCH_HOLD, MARCH_SPACING, OVER_COST, ROOT_CUT_RANGE, ROOT_WARD, ROOT_CUT_SLOW, UNRAVEL_REFUND, SOLDIER_CAP_PER_SIDE, SPOOL_CAP, START_THREAD, T_BLOCK, T_DENSE, T_LOOSE,
   UNDER_GAP, type Kind, type Side,
 } from './constants';
 import { chaikin, closestOnSeg, dist, dist2, pointAt, segIntersect, type Vec2 } from './geom';
@@ -97,9 +97,10 @@ export type SimEvent =
   | { type: 'cross'; side: Side; pos: Vec2 }
   | { type: 'holding'; index: number; owner: Side | -1 }
   | { type: 'cutStart'; side: Side; pos: Vec2; root: boolean }
-  | { type: 'win'; side: Side; reason: 'root' | 'hold' }
+  | { type: 'win'; side: Side; reason: 'root' | 'hold' | 'last' }
   | { type: 'ward' }
-  | { type: 'late' };
+  | { type: 'late' }
+  | { type: 'stitch' };
 
 export interface RoutePlan {
   valid: boolean;
@@ -130,7 +131,9 @@ export class World {
   mods: [Mods, Mods];
   events: SimEvent[] = [];
   winner: -1 | Side = -1;
-  winReason: 'root' | 'hold' | null = null;
+  winReason: 'root' | 'hold' | 'last' | null = null;
+  /** seconds the current leader has led since the last stitch */
+  lastTimer: [number, number] = [0, 0];
   private nextId = 1;
 
   constructor(panel: PanelDef, mods?: [Mods, Mods]) {
@@ -617,6 +620,7 @@ export class World {
     this.time += dt;
     if (before < ROOT_WARD && this.time >= ROOT_WARD) this.events.push({ type: 'ward' });
     if (before < LATE_HOLD && this.time >= LATE_HOLD) this.events.push({ type: 'late' });
+    if (before < LAST_STITCH && this.time >= LAST_STITCH) this.events.push({ type: 'stitch' });
     this.economy(dt);
     this.march(dt);
     this.fights(dt);
@@ -890,6 +894,20 @@ export class World {
           this.events.push({ type: 'win', side, reason: 'hold' });
         }
       } else this.holdTimer[side] = 0;
+    }
+    if (this.time >= LAST_STITCH && this.winner === -1) {
+      const dh = held(0) - held(1);
+      const da = this.armySize(0) - this.armySize(1);
+      const dt2 = Math.floor(this.sides[0].thread) - Math.floor(this.sides[1].thread);
+      const dl = this.sides[1].stats.soldiersLost - this.sides[0].stats.soldiersLost;
+      // more holdings, then the bigger army, then more thread, then fewer lost; a dead level field goes to the rival
+      const lead: Side = [dh, da, dt2, dl].map((d) => (d > 0 ? 0 : d < 0 ? 1 : -1)).find((x) => x !== -1) as Side | undefined ?? 1;
+      for (const side of [0, 1] as Side[]) this.lastTimer[side] = side === lead ? this.lastTimer[side] + dt : 0;
+      if (this.lastTimer[lead] >= LAST_STITCH_HOLD) {
+        this.winner = lead;
+        this.winReason = 'last';
+        this.events.push({ type: 'win', side: lead, reason: 'last' });
+      }
     }
   }
 

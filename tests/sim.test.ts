@@ -213,3 +213,18 @@ describe('crossings, fights and holdings', () => {
     expect(w.winReason).toBe('hold');
   });
 });
+
+describe('the last stitch', () => {
+  it('ends a deadlock: with nothing held, the bigger army wins 30 seconds after the last stitch', async () => {
+    const { LAST_STITCH, LAST_STITCH_HOLD } = await import('../src/sim/constants');
+    const { CAMPAIGN } = await import('../src/sim/panels');
+    const w = new World(CAMPAIGN[1]);
+    w.time = LAST_STITCH - 1;
+    (w as unknown as { armySize: (s: number) => number }).armySize = (s: number) => (s === 1 ? 20 : 10);
+    for (let t = 0; t < 1 + LAST_STITCH_HOLD - 0.5; t += TICK) w.step(TICK);
+    expect(w.winner).toBe(-1);
+    for (let t = 0; t < 1; t += TICK) w.step(TICK);
+    expect(w.winner).toBe(1);
+    expect(w.winReason).toBe('last');
+  });
+});

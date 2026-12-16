@@ -1,4 +1,4 @@
-import { HOLD_TO_WIN, LATE_HOLD, ROOT_WARD, KIND_STATS, type Kind, type Side } from '../sim/constants';
+import { HOLD_TO_WIN, LAST_STITCH_HOLD, LATE_HOLD, ROOT_WARD, KIND_STATS, type Kind, type Side } from '../sim/constants';
 import type { World } from '../sim/world';
 import { SIDE_COLORS } from '../render/palette';
 
@@ -163,6 +163,10 @@ export class Hud {
       const left = Math.max(0, HOLD_TO_WIN - w.holdTimer[s]);
       cls = `holdtimer on s${s}`;
       text = `${s === me ? 'You hold' : 'They hold'} ${w.holdingsOwned(s) === 3 ? 'all three' : 'two'} · ${Math.ceil(left)}s to win`;
+    } else if (w.lastTimer[0] > 0 || w.lastTimer[1] > 0) {
+      const ls: Side = w.lastTimer[0] > 0 ? 0 : 1;
+      cls = `holdtimer on s${ls}`;
+      text = `Last stitch · ${ls === me ? 'You lead' : 'They lead'} · ${Math.ceil(Math.max(0, LAST_STITCH_HOLD - w.lastTimer[ls]))}s to win`;
     } else if (this.lesson) {
       text = 'To win: hold all 3 gold holdings, or cut their thread at their spool';
     } else if (w.time < ROOT_WARD) {

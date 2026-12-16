@@ -242,7 +242,7 @@ function result(r: BattleResult, panel: PanelDef, inCampaign: boolean, daily = 0
   const last = inCampaign && r.won && campaign.index >= CAMPAIGN.length;
   menu.show({
     heading: r.won ? (last ? 'The tapestry is finished' : 'Victory') : 'Defeat',
-    text: `${panel.name}, ${mins}:${secs}. ${r.won ? (r.reason === 'root' ? 'You cut their root thread.' : 'You held all three holdings.') : r.reason === 'root' ? 'They cut your root thread.' : 'They held all three holdings.'}`,
+    text: `${panel.name}, ${mins}:${secs}. ${({ root: r.won ? 'You cut their root thread.' : 'They cut your root thread.', hold: r.won ? 'You held the holdings.' : 'They held the holdings.', last: r.won ? 'You led at the last stitch.' : 'They led at the last stitch.' } as Record<string, string>)[r.reason] ?? ''}`,
     html: (woven ? `<div class="woven-wrap"><img class="woven" data-i="${panel.index}" src="${woven}" alt="${panel.name}, woven"><p class="kept" data-k="${panel.index}">Woven into your tapestry${canWeave() ? '. The weavers at fal are finishing it.' : '.'}</p></div>` : '') + stats + dailyLine,
     buttons: [
       ...(inCampaign && r.won && !last ? [{ label: 'Next battle', onClick: () => giftMenu() }] : []),

@@ -19,7 +19,7 @@ import { TAUNTS, tauntKey, type TauntEvent } from './taunts';
 
 export interface BattleResult {
   won: boolean;
-  reason: 'root' | 'hold' | 'quit';
+  reason: 'root' | 'hold' | 'last' | 'quit';
   time: number;
   world: World;
   /** loose thread from every snip, for the tapestry */
@@ -457,6 +457,9 @@ export class Battle {
         case 'late':
           if (!this.opts.demo) this.hud.toast('The battle drags on: now two of three holdings, held for 45 seconds, wins, and the bigger force takes a shared holding.');
           break;
+        case 'stitch':
+          if (!this.opts.demo) this.hud.toast('The last stitch. Whoever leads for 30 seconds wins: more holdings first, then the bigger army.');
+          break;
         case 'ward':
           if (!this.opts.demo) {
             this.hud.toast('The selvedges are bound: a root cut or a 45 second hold now wins.');
@@ -515,7 +518,7 @@ export class Battle {
   }
 
 
-  private endBattle(won: boolean, reason: 'root' | 'hold') {
+  private endBattle(won: boolean, reason: 'root' | 'hold' | 'last') {
     if (this.ended) return;
     this.ended = true;
     if (!this.opts.demo) {
