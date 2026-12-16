@@ -1,5 +1,8 @@
 import { HOLD_TO_WIN, LAST_STITCH_HOLD, LATE_HOLD, ROOT_WARD, KIND_STATS, type Kind, type Side } from '../sim/constants';
 import type { World } from '../sim/world';
+
+/** a holding in the top bar: an embroidered tower on a roundel, ringed by how close its owner is to winning */
+const TOWER = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle class="rd" cx="24" cy="24" r="17"/><circle class="trk" cx="24" cy="24" r="21.5"/><circle class="prog" cx="24" cy="24" r="21.5" pathLength="100"/><path class="tw" d="M15 33V19h3.2v3h3v-3h5.6v3h3v-3H33v14z"/><path class="dr" d="M21.6 33v-5.2a2.4 2.4 0 0 1 4.8 0V33z"/></svg>`;
 import { SIDE_COLORS } from '../render/palette';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '') => {
@@ -72,6 +75,7 @@ export class Hud {
     const pips = el('div', 'pips');
     for (let i = 0; i < 3; i++) {
       const p = el('div', 'pip');
+      p.innerHTML = TOWER;
       pips.append(p);
       this.pips.push(p);
     }
@@ -162,11 +166,15 @@ export class Hud {
       if (this.army[idx].textContent !== n) this.army[idx].textContent = n;
       this.stats[idx].innerHTML = `Thread <b>${Math.floor(st.thread)}</b> of ${cap}, +${w.income(side).toFixed(0)} a second<br>Soldiers on the cloth <b>${n}</b>`;
     }
+    const s: Side | null = w.holdTimer[0] > 0 ? 0 : w.holdTimer[1] > 0 ? 1 : null;
+    const prog = s === null ? 0 : Math.min(100, (100 * w.holdTimer[s]) / HOLD_TO_WIN);
     w.holdings.forEach((h, i) => {
       const p = this.pips[i];
-      p.className = `pip${h.owner === -1 ? '' : ` o${h.owner}`}${h.contested ? ' contested' : ''}`;
+      const cls = `pip${h.owner === -1 ? '' : ` o${h.owner}`}${h.contested ? ' contested' : ''}`;
+      if (p.className !== cls) p.className = cls;
+      const v = s !== null && h.owner === s ? prog.toFixed(1) : '0';
+      if (p.dataset.p !== v) { p.dataset.p = v; p.style.setProperty('--p', v); }
     });
-    const s: Side | null = w.holdTimer[0] > 0 ? 0 : w.holdTimer[1] > 0 ? 1 : null;
     let cls = 'holdtimer on goal';
     let text: string;
     if (s !== null) {
@@ -235,7 +243,7 @@ export class Hud {
   }
 
   /** Soft rings on every place a new thread can start. */
-  rings(list: { x: number; y: number }[] | null) {
+  rings(list: { x: number; y: number }[] | null, near: { x: number; y: number } | null = null) {
     const n = list?.length ?? 0;
     while (this.ringEls.length < n) {
       const r = el('i', 'ring');
@@ -245,7 +253,11 @@ export class Hud {
     this.ringEls.forEach((r, i) => {
       const on = i < n;
       if (r.classList.contains('on') !== on) r.classList.toggle('on', on);
-      if (on) r.style.transform = `translate(${Math.round(list![i].x)}px, ${Math.round(list![i].y)}px)`;
+      if (!on) return;
+      const q = list![i];
+      r.style.transform = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px)`;
+      const quiet = !!near && Math.hypot(q.x - near.x, q.y - near.y) > 170;
+      if (r.classList.contains('quiet') !== quiet) r.classList.toggle('quiet', quiet);
     });
   }
 

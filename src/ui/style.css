@@ -349,3 +349,23 @@ canvas.dim { filter: brightness(0.82) saturate(0.75) sepia(0.1); }
 .fo-bar { height: 2px; background: repeating-linear-gradient(90deg, var(--gold-hi) 0 7px, transparent 7px 11px); opacity: 0.8; }
 /* one red strip per menu: the first choice; the rest are plain wool */
 .menu .btns .btn ~ .btn, .menu .row .btn ~ .btn { background: var(--wool-hi); background-blend-mode: overlay, normal, normal; text-shadow: none; }
+
+/* holdings in the top bar: embroidered towers. The outer ring fills as their owner nears a win. */
+.prizes .pips { gap: 6px; }
+.pip { width: 46px; height: 46px; background: none; box-shadow: none; border-radius: 0; }
+.pip svg { width: 100%; height: 100%; overflow: visible; display: block; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6)); }
+.pip .rd { fill: #d9c79f; stroke: rgba(90,60,25,0.8); stroke-width: 1.2; stroke-dasharray: 2.2 1.8; transition: fill 0.3s; }
+.pip .trk { fill: none; stroke: rgba(240,226,192,0.16); stroke-width: 2.4; }
+.pip .prog { fill: none; stroke-width: 2.6; stroke-dasharray: calc(var(--p, 0) * 1) 100; transform: rotate(-90deg); transform-origin: 24px 24px; transition: stroke-dasharray 0.25s linear; stroke: var(--gold-hi); }
+.pip .tw { fill: #8d7a58; stroke: rgba(255,240,205,0.55); stroke-width: 0.9; stroke-dasharray: 1.6 1.2; stroke-linejoin: round; }
+.pip .dr { fill: #3b2a1a; }
+.pip.o0 .rd { fill: #2f5683; stroke: #9cc4ea; }
+.pip.o0 .tw { fill: #e8d6a6; }
+.pip.o0 .prog { stroke: var(--woad-hi); }
+.pip.o1 .rd { fill: #8c3324; stroke: #f0a294; }
+.pip.o1 .tw { fill: #e8d6a6; }
+.pip.o1 .prog { stroke: var(--madder-hi); }
+.pip.o0, .pip.o1 { box-shadow: none; }
+.pip.contested .rd { stroke: #ffe39a; stroke-width: 2; }
+@media (max-width: 760px) { .pip { width: 34px; height: 34px; } }
+.ring.quiet { animation: none; box-shadow: none; outline: 1.5px solid rgba(140,190,240,0.5); outline-offset: -8px; }

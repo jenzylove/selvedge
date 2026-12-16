@@ -342,7 +342,8 @@ export class Battle {
       if (l.laid >= len - 1e-6 && !l.target) add(l.pts[len]);
     }
     for (const h of w.holdings) if (h.owner === ME) add(h.pos);
-    this.hud.rings(pts);
+    // after the opening, rings far from the cursor go quiet so a busy cloth stays readable
+    this.hud.rings(pts, w.time > 40 ? this.mouse : null);
   }
 
   /** Move the stitched counts with the camera: pop in when the wave lands, rise, fade. */
