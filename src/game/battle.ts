@@ -563,7 +563,7 @@ export class Battle {
     this.slowLen = 0.7;
     this.slowT = 0.7;
     this.togglePauseOff();
-    this.hud.banner(won ? 'Victory' : 'Defeat', reason === 'root' ? (won ? 'You cut their root thread.' : 'They cut your root thread.') : won ? 'You held all three for 45 seconds.' : 'They held all three for 45 seconds.');
+    this.hud.banner(won ? 'Victory' : 'Defeat', reason === 'root' ? (won ? 'You cut their root thread.' : 'They cut your root thread.') : reason === 'last' ? (won ? 'You led at the last stitch.' : 'They led at the last stitch.') : won ? 'Your holdings stood for 45 seconds.' : 'Their holdings stood for 45 seconds.');
   }
 
   private togglePauseOff() {

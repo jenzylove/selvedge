@@ -255,7 +255,7 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 .faceoff.on .fo-side { transform: none; }
 .fo-side img { width: min(260px, 22vw); aspect-ratio: 1; object-fit: cover; border-radius: 6px; box-shadow: 0 16px 40px rgba(0,0,0,0.7); }
 .fo-me img { box-shadow: 0 16px 40px rgba(0,0,0,0.7), 0 0 0 3px var(--woad-hi); }
-.fo-foe img { transform: scaleX(-1); box-shadow: 0 16px 40px rgba(0,0,0,0.7), 0 0 0 3px var(--madder-hi); }
+.fo-foe img { box-shadow: 0 16px 40px rgba(0,0,0,0.7), 0 0 0 3px var(--madder-hi); }
 .fo-side b { font-family: var(--fell); font-weight: normal; font-size: 30px; margin-top: 14px; }
 .fo-me b { color: var(--woad-hi); }
 .fo-foe b { color: var(--madder-hi); }
@@ -283,3 +283,69 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 /* the pause dim: a filter on the board canvas, so no 8-bit buffer can wrap it */
 canvas { transition: filter 0.3s; }
 canvas.dim { filter: brightness(0.82) saturate(0.75) sepia(0.1); }
+
+/* ================= textile skin =================
+   Every surface is cloth: dark undyed wool for panels, madder wool for buttons,
+   linen for notes. Borders are running stitches (dashed outlines) in gold thread. */
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --weave: repeating-linear-gradient(0deg, rgba(255,236,200,0.035) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 3px);
+  --wool: var(--grain), var(--weave), linear-gradient(180deg, #34251a, #20150e);
+  --wool-hi: var(--grain), var(--weave), linear-gradient(180deg, #44301f, #2a1c12);
+  --madder-wool: var(--grain), var(--weave), linear-gradient(180deg, #8c3324, #5e1f16);
+  --woad-wool: var(--grain), var(--weave), linear-gradient(180deg, #2f5683, #1e3a5c);
+  --linen: var(--grain), repeating-linear-gradient(0deg, rgba(90,60,30,0.07) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(90,60,30,0.06) 0 1px, transparent 1px 3px), linear-gradient(180deg, #eadbb8, #d6c194);
+  --stitch: 1.5px dashed rgba(232,192,104,0.62);
+  --shade: 0 1px 0 rgba(255,230,180,0.08) inset, 0 -2px 0 rgba(0,0,0,0.35) inset, 0 10px 28px rgba(0,0,0,0.55);
+}
+
+/* panels */
+.menu .panel, .fo-mid, .help, .side, .side .more, .card .d, .gift, .coach {
+  background: var(--wool); background-blend-mode: overlay, normal, normal; box-shadow: var(--shade);
+  outline: var(--stitch); outline-offset: -6px; border-radius: 4px; }
+.menu .panel { padding: 34px 42px 34px; }
+.menu .panel.clear { background: radial-gradient(ellipse closest-side, rgba(20,13,8,0.58), rgba(20,13,8,0.32) 58%, rgba(20,13,8,0)); outline: 0; box-shadow: none; }
+.side { outline-offset: -4px; outline-width: 1px; border-radius: 3px; background-color: transparent; }
+.side .more, .card .d { outline-offset: -4px; outline-width: 1px; }
+.fo-mid { padding: 30px 34px 26px; }
+.help { outline-offset: -5px; }
+
+/* buttons: woven label strips in madder with a gold running stitch */
+.btn { background: var(--madder-wool); background-blend-mode: overlay, normal, normal; color: #fbeccb; border-radius: 3px;
+  outline: 1.5px dashed rgba(255,222,150,0.7); outline-offset: -5px; text-shadow: 0 1px 2px rgba(40,10,5,0.7);
+  box-shadow: 0 1px 0 rgba(255,200,170,0.18) inset, 0 -3px 0 rgba(40,8,4,0.45) inset, 0 6px 16px rgba(0,0,0,0.5); }
+.btn:hover { box-shadow: 0 1px 0 rgba(255,200,170,0.25) inset, 0 -3px 0 rgba(40,8,4,0.45) inset, 0 10px 22px rgba(0,0,0,0.6), 0 0 18px rgba(226,120,106,0.25); outline-color: #ffe39a; }
+.btn.small, .panelgrid .btn, .btn.alt { background: var(--wool-hi); background-blend-mode: overlay, normal, normal; text-shadow: none; }
+.btn.on { background: var(--woad-wool); background-blend-mode: overlay, normal, normal; color: #fff4d8; outline-color: #ffe39a; }
+
+/* the loom tray: small swatches of cloth */
+.card { background: var(--wool); background-blend-mode: overlay, normal, normal; border-radius: 3px; outline: 1px dashed rgba(232,192,104,0.4); outline-offset: -4px; box-shadow: var(--shade); }
+.card.on { outline: 1.5px dashed #ffe39a; box-shadow: 0 -2px 0 rgba(0,0,0,0.35) inset, 0 0 0 2px rgba(217,173,74,0.55), 0 10px 26px rgba(0,0,0,0.6), 0 0 18px rgba(217,173,74,0.28); }
+
+/* notes are linen slips with ink, like the general's taunt */
+.toast { background: var(--linen); background-blend-mode: soft-light, normal, normal, normal; color: #33200f; border-radius: 2px; border-left-width: 4px;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.45); font-size: 16px; padding: 6px 12px 7px; }
+.toast.s0 { border-left-color: var(--woad); }
+.toast.s1 { border-left-color: var(--madder); }
+.say { background: var(--linen); background-blend-mode: soft-light, normal, normal, normal; outline: 1px dashed rgba(138,42,28,0.45); outline-offset: -5px; }
+.tip { background: rgba(26,17,11,0.82); border-radius: 2px; outline: 1px dashed rgba(232,192,104,0.35); outline-offset: -3px; }
+.tag { border-radius: 2px; }
+
+/* gifts: each one a cloth badge */
+.gift { border: 0; padding: 22px 20px 20px; }
+.gift:hover { outline-color: #ffe39a; box-shadow: 0 -2px 0 rgba(0,0,0,0.35) inset, 0 18px 40px rgba(0,0,0,0.6), 0 0 22px rgba(217,173,74,0.2); }
+
+/* round icons: buttons sewn on */
+.mute, .helpbtn { background: var(--wool-hi); background-blend-mode: overlay, normal, normal; border: 0; outline: 1px dashed rgba(232,192,104,0.55); outline-offset: -4px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+
+/* the woven panel and the tapestry roll sit in a stitched mount */
+.woven { border-radius: 2px; box-shadow: 0 0 0 6px #d9c79f, 0 0 0 7px rgba(80,50,20,0.6), 0 14px 36px rgba(0,0,0,0.65); outline: 1px dashed rgba(120,70,30,0.7); outline-offset: 3px; }
+
+/* face off: portraits mounted on linen, stitched in the side's colour */
+.fo-side img { border-radius: 2px; padding: 8px; background: var(--linen); background-blend-mode: soft-light, normal, normal, normal; outline-offset: -4px; }
+.fo-me img { outline: 2px dashed var(--woad); box-shadow: 0 18px 44px rgba(0,0,0,0.75); }
+.fo-foe img { outline: 2px dashed var(--madder); box-shadow: 0 18px 44px rgba(0,0,0,0.75); }
+.fo-mid kbd { border-radius: 2px; background: rgba(255,240,210,0.08); box-shadow: none; outline: 1px dashed rgba(255,240,210,0.35); outline-offset: -1px; }
+.fo-bar { height: 2px; background: repeating-linear-gradient(90deg, var(--gold-hi) 0 7px, transparent 7px 11px); opacity: 0.8; }
+/* one red strip per menu: the first choice; the rest are plain wool */
+.menu .btns .btn ~ .btn, .menu .row .btn ~ .btn { background: var(--wool-hi); background-blend-mode: overlay, normal, normal; text-shadow: none; }
