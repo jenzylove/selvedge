@@ -1,4 +1,4 @@
-import { KIND_STATS, OVER_COST, TICK, type Side } from '../sim/constants';
+import { OVER_COST, TICK, type Side } from '../sim/constants';
 import { dist, type Vec2 } from '../sim/geom';
 import type { PanelDef } from '../sim/panels';
 import { GENERAL_NAMES } from '../sim/panels';
@@ -285,8 +285,8 @@ export class Battle {
         if (plan.valid) {
           const what = plan.target ? ' &middot; <b>snip</b> at the tip' : '';
           const under = plan.crossings.filter((c) => !c.weOver).length;
-          const crossings = under ? ` &middot; goes under ${under} of their thread${under > 1 ? 's' : ''}: your soldiers stop there` : plan.crossings.length ? ' &middot; rides over their threads' : '';
-          this.hud.tip(x, y, `<b>${plan.pts.length - 1}</b> spans &middot; <b>${plan.cost.toFixed(0)}</b> thread &middot; <b>${plan.soldiers}</b> ${KIND_STATS[kind] && kind === 'gold' ? 'knights' : kind === 'silk' ? 'raiders' : 'footmen'}${what}${crossings}`);
+          const crossings = under ? ' &middot; goes under: soldiers stop' : '';
+          this.hud.tip(x, y, `<b>${plan.soldiers}</b> ${kind === 'gold' ? 'knights' : kind === 'silk' ? 'raiders' : 'footmen'}${what}${crossings}`);
         } else this.hud.tip(x, y, plan.reason, true);
       } else this.hud.tip(x, y, null);
       return;
@@ -297,17 +297,12 @@ export class Battle {
     }
     if (this.tool === 'knot') {
       const n = w.nearestOwnNode(ME, p, 1.0, true);
-      this.hud.tip(x, y, n ? `Tie a knot here &middot; <b>${w.mods[ME].knotCost}</b> thread` : 'Knot: click on one of your threads. A cut then only unravels up to the knot.', !n);
+      this.hud.tip(x, y, n ? `Knot &middot; <b>${w.mods[ME].knotCost}</b> thread` : null);
       return;
     }
     const c = w.crossingNear(p, 0.9);
     if (c && this.canFlip(c)) {
-      this.hud.tip(x, y, `Click to go over &middot; <b>${OVER_COST}</b> thread`);
-      return;
-    }
-    const o = w.findOrigin(ME, p);
-    if (o) {
-      this.hud.tip(x, y, `Drag from here to lay a thread`);
+      this.hud.tip(x, y, `Go over &middot; <b>${OVER_COST}</b> thread`);
       return;
     }
     this.hud.tip(x, y, null);

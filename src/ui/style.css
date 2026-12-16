@@ -71,7 +71,7 @@ html, body { margin: 0; height: 100%; background: var(--night); overflow: hidden
 @media (hover: hover) { .card:hover .d { opacity: 1; transform: none; } }
 
 /* ---------- cursor note ---------- */
-.tip { position: absolute; transform: translate(16px, -50%); padding: 5px 10px; border-radius: 4px; background: rgba(20,14,10,0.88); font-size: 15px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.12s; }
+.tip { position: absolute; transform: translate(18px, 16px); padding: 3px 8px; border-radius: 4px; background: rgba(20,14,10,0.7); font-size: 14px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.12s; }
 .tip.on { opacity: 1; }
 .tip.bad { color: #ffb4a4; }
 .tip b { color: var(--gold-hi); font-weight: 600; }
