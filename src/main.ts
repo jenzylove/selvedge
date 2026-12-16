@@ -107,7 +107,7 @@ function title() {
       { label: hasRun ? `Continue the campaign (${campaign.index + 1} of 8)` : 'Begin the campaign', onClick: () => startCampaign() },
       ...(hasRun ? [{ label: 'Start the campaign over', onClick: () => ((campaign = freshCampaign()), store.set('campaign', campaign), startCampaign()) }] : []),
       ...(campaign.won.some(Boolean) ? [{ label: 'The tapestry', onClick: () => tapestryView() }] : []),
-      { label: 'Skirmish', onClick: () => skirmishMenu() },
+      { label: 'Quick battle', onClick: () => skirmishMenu() },
       { label: 'The daily panel', onClick: () => startDaily() },
       { label: 'Settings', onClick: () => settings() },
     ],
@@ -149,8 +149,8 @@ function settings() {
 function skirmishMenu() {
   const grid = CAMPAIGN.map((p, i) => `<button class="btn" data-i="${i}">${p.name}<small>${GENERAL_NAMES[p.general]}</small></button>`).join('');
   menu.show({
-    heading: 'Skirmish',
-    text: 'Pick a panel of the tapestry. Each has its own general.',
+    heading: 'Quick battle',
+    text: 'Fight any battle once, against any general. Nothing is saved to your tapestry.',
     html: `<div class="panelgrid">${grid}</div>`,
     rows: [LEVELS.map((l, i) => ({ label: l, small: true, on: i === level, onClick: () => ((level = i as 0 | 1 | 2), store.set('level', level), skirmishMenu()) }))],
     buttons: [{ label: 'Back', onClick: () => title() }],
