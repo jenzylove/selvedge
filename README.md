@@ -42,9 +42,11 @@ The only network call is the optional weave server below; without it the game ke
 
 No key ever goes into the game files. Both services are used from your own machine or server.
 
-### fal (woven panels)
+### fal (portraits, and optional woven panels)
 
-Each won panel is drawn by the game itself. With fal, the drawing is rewoven into a richer tapestry.
+The five general portraits in `public/generals/` were made with FLUX Pro 1.1 on fal, at build time, so the game ships them as plain images and needs no key.
+
+Optionally, a won panel can also be rewoven by fal into a richer tapestry. This is off in the jam build: each won panel is drawn by the game itself.
 
 1. Run the weave server somewhere that can keep a secret (any Node 18+ host):
    ```
