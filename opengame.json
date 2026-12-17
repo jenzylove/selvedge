@@ -1,15 +1,18 @@
 {
   "$schema": "https://opengame.io/schema/opengame.json",
   "title": "Selvedge",
-  "tagline": "auto",
-  "description": "A war fought with embroidered armies tied to your spool by thread. Snip a rival's thread and everything beyond the cut unravels; knots stop the tear, crossings pin a line, and every battle you win is woven into your own tapestry.",
+  "tagline": "A real time war on a living tapestry. Lay thread to march your army, then cut the enemy's thread and watch everything past the cut unravel.",
+  "description": "Selvedge is a real time strategy game played on an embroidered tapestry. Your army is stitched onto the cloth and tied to your spool by thread.\n\nDrag a thread from your spool and your soldiers march along it. End your thread on the enemy's and you cut it: every soldier past the cut unravels off the cloth. Tie knots so a cut can never run back to your spool. Cross their thread and yours goes underneath, so click the crossing to go over, or send gold knights who ride over anything.\n\nWin by holding all three gold holdings for 45 seconds, or by cutting their thread right beside their spool.\n\nThe campaign is eight panels against four generals: the Weaver, the Cutter, the Queen and the Tailor. Each one fights differently and talks to you. Between panels you pick a gift, and every battle you win is woven into your own tapestry, which unrolls as one scroll at the end. There is a daily panel too, the same cloth for everyone.",
   "genre": "strategy",
   "kind": "game",
   "build": {
     "command": "npm run build",
     "output": "dist"
   },
-  "controls": ["mouse", "keyboard"],
+  "controls": [
+    "mouse",
+    "keyboard"
+  ],
   "players": {
     "mode": "single"
   },
