@@ -6,6 +6,7 @@ import {
 import { GRID_H, GRID_W } from '../sim/constants';
 import type { Vec2 } from '../sim/geom';
 import { CLOTH_H, CLOTH_W, softDot, woodTexture } from './textures';
+import { film } from '../film';
 
 export type Quality = 'high' | 'medium' | 'low';
 
@@ -319,6 +320,16 @@ export class Stage {
     this.camera.position.copy(this.target).add(offset).add(shakeV);
     this.camera.lookAt(this.target.clone().add(shakeV.multiplyScalar(0.5)));
     this.shake *= Math.exp(-dt * 9);
+    if (film.cam) {
+      // the trailer's camera, set by its capture script
+      const c = film.cam;
+      if (c.fov && c.fov !== this.camera.fov) {
+        this.camera.fov = c.fov;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.position.set(...c.p);
+      this.camera.lookAt(...c.t);
+    }
   }
 
   /** Cloth coordinates under a screen point. */

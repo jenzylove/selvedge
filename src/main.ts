@@ -1,3 +1,4 @@
+import { FILM, film } from './film'; // first: the trailer's capture clock must replace time before anything reads it
 import '@fontsource/im-fell-english/latin-400.css';
 import '@fontsource/im-fell-english/latin-400-italic.css';
 import '@fontsource/cormorant-garamond/latin-400.css';
@@ -418,6 +419,11 @@ function watchFrames(raw: number) {
   hud.toast(`Detail set to ${quality} to keep the battle smooth.`);
 }
 function frame(now: number) {
+  if (FILM) {
+    // the capture script steps the film; the page's own frames do nothing
+    requestAnimationFrame(frame);
+    return;
+  }
   if (platform.paused) {
     // the page has rested the game: no simulation, no timers, no backlog on resume
     last = now;
@@ -438,8 +444,14 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 title();
 
+if (FILM) {
+  // the trailer lays its own sound in afterwards: log every cue with its frame instead of playing it
+  const cues = ['snip', 'unravel', 'route', 'knot', 'cross', 'clash', 'holding', 'creak', 'alarm', 'win', 'lose', 'file', 'ui', 'scene', 'startScore', 'stopScore'] as const;
+  for (const k of cues) (sfx as unknown as Record<string, unknown>)[k] = (...a: unknown[]) => (film.log.push({ f: film.frame, k, a }), true);
+}
+
 // ?debug: hooks for headless screenshots (step the battle without waiting on frames)
-if (DEBUG) {
+if (DEBUG || FILM) {
   (window as unknown as { __sel: unknown }).__sel = {
     get battle() {
       return battle;
@@ -459,6 +471,17 @@ if (DEBUG) {
     },
     screen(x: number, y: number) {
       return stage.project({ x, y });
+    },
+    film,
+    /** ?film: advance n frames of dt; draw every frame, or only the last */
+    step(n = 1, dt = 1 / 60, drawAll = true) {
+      for (let i = 0; i < n; i++) {
+        film.advance(dt);
+        t += dt;
+        if (stage.intro < 1 && battle?.opts.demo) stage.intro = Math.min(1, stage.intro + dt * 0.18);
+        if (stage.ready && !introOn) battle?.update(dt);
+        if (drawAll || i === n - 1) stage.render(dt, t);
+      }
     },
   };
 }
